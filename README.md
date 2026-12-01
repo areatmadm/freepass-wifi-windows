@@ -1,4 +1,4 @@
-# freepass-wifi
+<p align="center"><img src="docs/banner.png" alt="freepass-wifi"></p>
 
 스타벅스 와이파이(`KT_starbucks`)에 연결하면 와이파이 인증 페이지 없이 바로 인터넷을 쓸 수 있게 합니다. 인증 페이지의 "무료 인터넷 사용하기" 버튼을 대신 눌러 줍니다. macOS 전용입니다.
 
