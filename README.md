@@ -14,9 +14,9 @@
 ## 설치
 
 ```
-brew tap kecan0406/freepass-wifi https://github.com/kecan0406/freepass-wifi
+brew tap kecan0406/freepass-wifi
 brew trust kecan0406/freepass-wifi
-brew install --HEAD freepass-wifi
+brew install freepass-wifi
 freepass-wifi on
 ```
 

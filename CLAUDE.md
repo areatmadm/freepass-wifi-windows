@@ -5,7 +5,7 @@ macOS agent that sends the KT_starbucks captive portal consent request on each j
 ## Layout
 
 - `Sources/freepass-wifi.swift`: the whole program. CLI (`on`, `off`, hidden `run`), stage watcher, HTTP client, portal flow.
-- `Formula/freepass-wifi.rb`: HEAD-only formula. Builds with `swiftc` and defines the launchd service.
+- `Formula/freepass-wifi.rb`: builds the tagged release (or `--HEAD`) with `swiftc` and defines the launchd service. The repo is the tap, hence the `homebrew-` name.
 - `README.md`: user docs in Korean, including the terms each request agrees to.
 - `docs/teardown.md`: portal and macOS analysis in Korean.
 
@@ -19,6 +19,12 @@ ruby -c Formula/freepass-wifi.rb
 
 There is no test suite. The portal flow can only be verified at a store; the service logs to `$(brew --prefix)/var/log/freepass-wifi.log`.
 Do not run `freepass-wifi on` or `off` while developing: they restart or stop the installed service.
+
+## Release
+
+1. Tag `vX.Y.Z` on main and push the tag.
+2. `curl -sL https://github.com/kecan0406/homebrew-freepass-wifi/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256`
+3. Set `url` and `sha256` in the formula, commit, push.
 
 ## Rules
 

@@ -1,7 +1,7 @@
 class FreepassWifi < Formula
   desc "Sends the KT_starbucks Wi-Fi portal consent request on every join"
-  homepage "https://github.com/kecan0406/freepass-wifi"
-  head "https://github.com/kecan0406/freepass-wifi.git", branch: "main"
+  homepage "https://github.com/kecan0406/homebrew-freepass-wifi"
+  head "https://github.com/kecan0406/homebrew-freepass-wifi.git", branch: "main"
 
   depends_on :macos
 
