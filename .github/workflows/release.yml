@@ -24,7 +24,7 @@ jobs:
     outputs:
       commit: ${{ steps.push.outputs.commit }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
       - id: push
@@ -47,7 +47,7 @@ jobs:
         os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.formula.outputs.commit }}
       - run: |
@@ -58,7 +58,7 @@ jobs:
           brew bottle --json --root-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" "$TAP/freepass-wifi"
           jq -r '.[].bottle.tags[] | "\(.local_filename) \(.filename)"' *.bottle.json |
             while read -r local name; do mv "$local" "$name"; done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: bottle-${{ matrix.os }}
           path: |
@@ -69,10 +69,10 @@ jobs:
     needs: [formula, bottle]
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: ${{ runner.temp }}/bottles
           merge-multiple: true
