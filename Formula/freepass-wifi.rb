@@ -3,6 +3,7 @@ class FreepassWifi < Formula
   homepage "https://github.com/kecan0406/homebrew-freepass-wifi"
   url "https://github.com/kecan0406/homebrew-freepass-wifi/archive/refs/tags/v0.1.0.tar.gz"
   sha256 "4cc13c257d4f5505e8d8164a244137d0604b7eb1740498a459b843d52c1a0cbe"
+  license "MIT"
   head "https://github.com/kecan0406/homebrew-freepass-wifi.git", branch: "main"
 
   depends_on :macos

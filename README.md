@@ -14,13 +14,11 @@
 ## 설치
 
 ```
-brew tap kecan0406/freepass-wifi
-brew trust kecan0406/freepass-wifi
-brew install freepass-wifi
+brew install kecan0406/freepass-wifi/freepass-wifi
 freepass-wifi on
 ```
 
-`brew trust`는 Homebrew가 공식 탭이 아닌 곳의 포뮬러를 읽도록 허용하는 단계다.
+전체 이름으로 설치하면 Homebrew가 이 탭을 추가하고 이 포뮬러 하나만 신뢰하도록 등록한다. 그 뒤로는 `freepass-wifi`라는 이름만으로 업데이트할 수 있다.
 
 `freepass-wifi on`으로 백그라운드 서비스를 켜 두면, 스타벅스 와이파이에 붙을 때마다 포털 버튼과 같은 동의 요청을 보낸다. 그 요청이 동의하는 내용은 아래 [무엇에 동의하는가](#무엇에-동의하는가)에 있다. 켠 뒤로는 할 일이 없고, 재부팅해도 유지된다.
 
