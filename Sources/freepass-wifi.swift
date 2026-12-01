@@ -1,0 +1,635 @@
+import Foundation
+import SystemConfiguration
+import SystemConfiguration.CaptiveNetwork
+
+let probeURL = "http://captive.apple.com/hotspot-detect.html"
+let portalHost = "first.wifi.olleh.com"
+let portalPath = "/starbucks/"
+let branchLink = #"["'](http://first\.wifi\.olleh\.com/webauth/redirection\w*\.php[^"']*)["']"#
+let consentPage = "auth_issue.php"
+let welcomeMark = "wireless.do"
+let ssids = ["KT_starbucks", "KT_starbucks_Secure"]
+let serviceName = "freepass-wifi"
+let userAgent =
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
+    + "(KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+let stageKeys = "State:/Network/Interface/[^/]+/CaptiveNetwork"
+let claimedStage = "ThirdPartyApp"
+let httpTimeout = 8
+let lookupTimeout = 4.0
+let openWait = 30.0
+let retryWindow = 10.0
+let secretKeys: Set = ["ID", "ip", "mac", "ap_mac"]
+
+var store: SCDynamicStore?
+var settled = Set<String>()
+
+let usage = """
+    usage: freepass-wifi {on,off}
+
+      on    start sending the portal consent on each join
+      off   stop sending it
+    """
+
+struct Outcome {
+    let ok: Bool
+    let text: String
+}
+
+enum Failure: Error {
+    case unrecognized
+    case network(String)
+}
+
+typealias Fields = [(key: String, value: String)]
+
+func assign(_ fields: inout Fields, _ key: String, _ value: String) {
+    if let index = fields.firstIndex(where: { $0.key == key }) {
+        fields[index].value = value
+    } else {
+        fields.append((key, value))
+    }
+}
+
+func lookup(_ fields: Fields, _ key: String) -> String? {
+    fields.first(where: { $0.key == key })?.value
+}
+
+func now() -> Double {
+    ProcessInfo.processInfo.systemUptime
+}
+
+// MARK: Text
+
+func groups(
+    _ pattern: String, _ text: String, _ options: NSRegularExpression.Options = []
+) -> [[String]] {
+    let regex = try! NSRegularExpression(pattern: pattern, options: options)
+    let source = text as NSString
+    return regex.matches(in: text, range: NSRange(location: 0, length: source.length)).map {
+        match in
+        (1..<match.numberOfRanges).map {
+            let range = match.range(at: $0)
+            return range.location == NSNotFound ? "" : source.substring(with: range)
+        }
+    }
+}
+
+func quotePlus(_ text: String) -> String {
+    let safe = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-~".utf8)
+    return text.utf8.map { byte in
+        if safe.contains(byte) { return String(UnicodeScalar(byte)) }
+        if byte == UInt8(ascii: " ") { return "+" }
+        return String(format: "%%%02X", byte)
+    }.joined()
+}
+
+func urlencode(_ fields: Fields) -> String {
+    fields.map { "\(quotePlus($0.key))=\(quotePlus($0.value))" }.joined(separator: "&")
+}
+
+// MARK: Addresses
+
+struct Address {
+    var scheme = ""
+    var host = ""
+    var path = ""
+    var query = ""
+
+    init(_ url: String) {
+        var rest = Substring(url)
+        if let separator = rest.range(of: "://"),
+            !rest[..<separator.lowerBound].contains(where: { "/?#".contains($0) })
+        {
+            scheme = rest[..<separator.lowerBound].lowercased()
+            rest = rest[separator.upperBound...]
+            let end = rest.firstIndex(where: { "/?#".contains($0) }) ?? rest.endIndex
+            host = String(rest[..<end])
+            rest = rest[end...]
+        }
+        if let hash = rest.firstIndex(of: "#") {
+            rest = rest[..<hash]
+        }
+        if let mark = rest.firstIndex(of: "?") {
+            query = String(rest[rest.index(after: mark)...])
+            rest = rest[..<mark]
+        }
+        path = String(rest)
+    }
+
+    var root: String { "\(scheme)://\(host)" }
+
+    var string: String { root + path + (query.isEmpty ? "" : "?\(query)") }
+}
+
+func join(_ base: String, _ reference: String) -> String {
+    if !Address(reference).scheme.isEmpty {
+        return reference
+    }
+    let origin = Address(base)
+    if reference.hasPrefix("/") {
+        return origin.root + reference
+    }
+    let directory = origin.path.lastIndex(of: "/").map { origin.path[...$0] } ?? "/"
+    return origin.root + directory + reference
+}
+
+func inPortal(_ url: String) -> Bool {
+    let target = Address(url)
+    return target.scheme == "http" && target.host.lowercased() == portalHost
+        && target.path.hasPrefix(portalPath)
+}
+
+func masked(_ url: String) -> String {
+    var target = Address(url)
+    target.query = target.query.split(separator: "&").map { pair in
+        let parts = pair.split(separator: "=", maxSplits: 1)
+        return parts.count == 2 && secretKeys.contains(String(parts[0])) ? "\(parts[0])=<masked>" : String(pair)
+    }.joined(separator: "&")
+    return target.string
+}
+
+// MARK: HTTP
+
+func systemFailure(_ code: Int32 = errno) -> Failure {
+    .network(String(cString: strerror(code)))
+}
+
+func resolve(_ host: String) throws -> in_addr {
+    final class Box { var result: Result<in_addr, Failure>? }
+    let box = Box()
+    let done = DispatchSemaphore(value: 0)
+    DispatchQueue.global().async {
+        var hints = addrinfo()
+        hints.ai_family = AF_INET
+        hints.ai_socktype = SOCK_STREAM
+        var found: UnsafeMutablePointer<addrinfo>?
+        let status = getaddrinfo(host, nil, &hints, &found)
+        if status == 0, let address = found?.pointee.ai_addr {
+            box.result = .success(
+                address.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr })
+        } else {
+            box.result = .failure(.network(String(cString: gai_strerror(status))))
+        }
+        if let found {
+            freeaddrinfo(found)
+        }
+        done.signal()
+    }
+    guard done.wait(timeout: .now() + lookupTimeout) == .success, let result = box.result else {
+        throw Failure.network("lookup timed out for \(host)")
+    }
+    return try result.get()
+}
+
+func connectBound(_ host: String, _ ifindex: UInt32) throws -> Int32 {
+    var address = sockaddr_in()
+    address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+    address.sin_family = sa_family_t(AF_INET)
+    address.sin_port = in_port_t(80).bigEndian
+    address.sin_addr = try resolve(host)
+    let socket = Darwin.socket(AF_INET, SOCK_STREAM, 0)
+    guard socket >= 0 else { throw systemFailure() }
+    do {
+        var index = ifindex
+        var on: Int32 = 1
+        var timeout = timeval(tv_sec: httpTimeout, tv_usec: 0)
+        guard
+            setsockopt(socket, IPPROTO_IP, IP_BOUND_IF, &index, socklen_t(MemoryLayout<UInt32>.size)) == 0,
+            setsockopt(socket, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size)) == 0,
+            setsockopt(socket, SOL_SOCKET, SO_RCVTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0,
+            setsockopt(socket, SOL_SOCKET, SO_SNDTIMEO, &timeout, socklen_t(MemoryLayout<timeval>.size)) == 0
+        else { throw systemFailure() }
+        let flags = fcntl(socket, F_GETFL)
+        _ = fcntl(socket, F_SETFL, flags | O_NONBLOCK)
+        let connected = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(socket, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        if connected != 0 {
+            guard errno == EINPROGRESS else { throw systemFailure() }
+            var pending = pollfd(fd: socket, events: Int16(POLLOUT), revents: 0)
+            let ready = poll(&pending, 1, Int32(httpTimeout * 1000))
+            guard ready > 0 else { throw ready == 0 ? Failure.network("timed out") : systemFailure() }
+            var error: Int32 = 0
+            var length = socklen_t(MemoryLayout<Int32>.size)
+            getsockopt(socket, SOL_SOCKET, SO_ERROR, &error, &length)
+            guard error == 0 else { throw systemFailure(error) }
+        }
+        _ = fcntl(socket, F_SETFL, flags)
+        return socket
+    } catch {
+        close(socket)
+        throw error
+    }
+}
+
+func sendAll(_ socket: Int32, _ data: Data) throws {
+    var offset = 0
+    while offset < data.count {
+        let sent = data.withUnsafeBytes { Darwin.send(socket, $0.baseAddress! + offset, data.count - offset, 0) }
+        guard sent > 0 else { throw systemFailure() }
+        offset += sent
+    }
+}
+
+struct Response {
+    var status = 0
+    var headers: Fields = []
+    var body = Data()
+
+    func header(_ name: String) -> [String] {
+        headers.filter { $0.key.lowercased() == name.lowercased() }.map { $0.value }
+    }
+
+    var text: String { String(decoding: body, as: UTF8.self) }
+}
+
+func receive(_ socket: Int32) throws -> Response {
+    var buffer = Data()
+    var closed = false
+
+    func fill() throws {
+        var chunk = [UInt8](repeating: 0, count: 65536)
+        let count = recv(socket, &chunk, chunk.count, 0)
+        if count < 0 {
+            throw errno == EAGAIN ? Failure.network("timed out") : systemFailure()
+        }
+        closed = count == 0
+        buffer.append(contentsOf: chunk[..<count])
+    }
+
+    func take(through marker: Data) throws -> Data {
+        while true {
+            if let range = buffer.range(of: marker) {
+                let taken = buffer[..<range.lowerBound]
+                buffer = Data(buffer[range.upperBound...])
+                return Data(taken)
+            }
+            if closed { throw Failure.network("IncompleteRead") }
+            try fill()
+        }
+    }
+
+    func take(count: Int) throws -> Data {
+        while buffer.count < count {
+            if closed { throw Failure.network("IncompleteRead") }
+            try fill()
+        }
+        let taken = buffer.prefix(count)
+        buffer = Data(buffer.dropFirst(count))
+        return Data(taken)
+    }
+
+    func line() throws -> String {
+        var raw = try take(through: Data("\n".utf8))
+        if raw.last == UInt8(ascii: "\r") {
+            raw.removeLast()
+        }
+        return String(decoding: raw, as: UTF8.self)
+    }
+
+    var response = Response()
+    let statusLine = try line().split(separator: " ", maxSplits: 2)
+    guard statusLine.count >= 2, statusLine[0].hasPrefix("HTTP/"), let status = Int(statusLine[1]) else {
+        throw Failure.network("BadStatusLine")
+    }
+    response.status = status
+    while true {
+        let header = try line()
+        if header.isEmpty { break }
+        guard let colon = header.firstIndex(of: ":") else { continue }
+        response.headers.append(
+            (String(header[..<colon]), header[header.index(after: colon)...].trimmingCharacters(in: .whitespaces)))
+    }
+    if response.header("Transfer-Encoding").contains(where: { $0.lowercased().contains("chunked") }) {
+        while true {
+            let field = try line().split(separator: ";", omittingEmptySubsequences: false).first ?? ""
+            guard let size = Int(field.trimmingCharacters(in: .whitespaces), radix: 16), size >= 0 else {
+                throw Failure.network("IncompleteRead")
+            }
+            if size == 0 { break }
+            response.body.append(try take(count: size))
+            _ = try line()
+        }
+    } else if let length = response.header("Content-Length").first.flatMap({ Int($0) }), length >= 0 {
+        response.body = try take(count: length)
+    } else {
+        while !closed { try fill() }
+        response.body = buffer
+    }
+    return response
+}
+
+final class Session {
+    let ifindex: UInt32
+    let trace: (String) -> Void
+    var cookies: Fields = []
+    var count = 0
+
+    init(_ ifindex: UInt32, trace: @escaping (String) -> Void = { _ in }) {
+        self.ifindex = ifindex
+        self.trace = trace
+    }
+
+    func request(
+        _ url: String, data: Fields? = nil, referer: String? = nil, scripted: Bool = false
+    ) throws -> Response {
+        let target = Address(url)
+        guard target.scheme == "http", data == nil || inPortal(url) else { throw Failure.unrecognized }
+        let onPortal = target.host.lowercased() == portalHost
+        var headers: Fields = [
+            ("User-Agent", userAgent),
+            ("Accept-Language", "ko-KR,ko;q=0.9"),
+            ("Connection", "close"),
+        ]
+        if let referer {
+            headers.append(("Referer", referer))
+        }
+        if onPortal && !cookies.isEmpty {
+            headers.append(("Cookie", cookies.map { "\($0.key)=\($0.value)" }.joined(separator: "; ")))
+        }
+        if data != nil {
+            headers.append(("Content-Type", "application/x-www-form-urlencoded"))
+        }
+        if scripted {
+            assign(&headers, "Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            headers.append(("Origin", target.root))
+            headers.append(("X-Requested-With", "XMLHttpRequest"))
+            headers.append(("Accept", "*/*"))
+        }
+        let method = data == nil ? "GET" : "POST"
+        let path = (target.path.isEmpty ? "/" : target.path) + (target.query.isEmpty ? "" : "?\(target.query)")
+        let body = data.map(urlencode)
+        var lines = [
+            "\(method) \(path) HTTP/1.1",
+            "Host: \(target.host)",
+            "Accept-Encoding: identity",
+        ]
+        if let body {
+            lines.append("Content-Length: \(body.utf8.count)")
+        }
+        lines += headers.map { "\($0.key): \($0.value)" }
+        let message = lines.joined(separator: "\r\n") + "\r\n\r\n" + (body ?? "")
+        let socket = try connectBound(target.host, ifindex)
+        defer { close(socket) }
+        try sendAll(socket, Data(message.utf8))
+        let response = try receive(socket)
+        if onPortal {
+            for line in response.header("Set-Cookie") {
+                let pair = line.split(separator: ";", omittingEmptySubsequences: false)[0]
+                let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+                assign(
+                    &cookies, parts[0].trimmingCharacters(in: .whitespaces),
+                    parts.count == 2 ? parts[1].trimmingCharacters(in: .whitespaces) : "")
+            }
+            for pair in groups(#"document\.cookie\s*=\s*"([^=;"]+)=([^;"]*)"#, response.text) {
+                assign(&cookies, pair[0], pair[1])
+            }
+        }
+        count += 1
+        trace(
+            String(format: "%02d", count)
+                + " \(method) \(masked(url)) -> \(response.status) \(response.body.count)B")
+        return response
+    }
+}
+
+// MARK: Portal
+
+func hiddenForm(_ text: String) -> (action: String, fields: Fields)? {
+    guard let form = groups(#"<form\b([^>]*)>(.*?)</form>"#, text, [.dotMatchesLineSeparators, .caseInsensitive]).first,
+        let action = groups(#"action="([^"]*)""#, form[0], .caseInsensitive).first
+    else { return nil }
+    var fields: Fields = []
+    for input in groups(#"<input[^>]*name="([^"]+)"[^>]*value="([^"]*)""#, form[1], .caseInsensitive) {
+        assign(&fields, input[0], input[1])
+    }
+    return (action[0], fields)
+}
+
+func consentFields(_ text: String) throws -> Fields {
+    guard let block = groups(#"data:\s*\{(.*?)\}\s*,\s*url:"#, text, .dotMatchesLineSeparators).first else {
+        throw Failure.unrecognized
+    }
+    var fields: Fields = []
+    for pair in groups(#"'(\w+)'\s*:\s*([^,\n]+)"#, block[0]) {
+        let value = pair[1].trimmingCharacters(in: .whitespacesAndNewlines)
+        if value == "device" {
+            assign(&fields, pair[0], "pc")
+        } else if value.count > 1, let quote = value.first, value.last == quote, "\"'".contains(quote) {
+            assign(&fields, pair[0], String(value.dropFirst().dropLast()))
+        } else {
+            throw Failure.unrecognized
+        }
+    }
+    return fields
+}
+
+func online(_ reply: Response) -> Bool {
+    reply.status == 200 && reply.text.contains("Success")
+}
+
+func authenticate(_ session: Session, _ entry: String) throws -> Outcome {
+    let entryPage = try session.request(entry).text
+    guard let branch = groups(branchLink, entryPage).first?[0] else {
+        throw Failure.unrecognized
+    }
+    let text = try session.request(branch, referer: entry).text
+    guard let form = hiddenForm(text) else {
+        if text.contains(welcomeMark) {
+            return Outcome(ok: true, text: "already authorized")
+        }
+        throw Failure.unrecognized
+    }
+    let page = join(branch, form.action)
+    let consent = try consentFields(try session.request(page, data: form.fields, referer: branch).text)
+    guard lookup(consent, "firstflag") == "starbucks" else { throw Failure.unrecognized }
+    if (lookup(consent, "ssid") ?? "").contains("secure") && (lookup(consent, "secure_id") ?? "").isEmpty {
+        throw Failure.unrecognized
+    }
+    let sent = Outcome(ok: true, text: "authorized")
+    let reply: Response
+    do {
+        reply = try session.request(join(page, consentPage), data: consent, referer: page, scripted: true)
+    } catch Failure.network {
+        session.trace("no response to consent request")
+        return sent
+    }
+    let code = groups(#""result_cd"\s*:\s*"(\w+)""#, reply.text).first?[0] ?? "unreadable"
+    if code != "0000" {
+        return Outcome(ok: false, text: "consent rejected (\(code))")
+    }
+    return sent
+}
+
+func probeOnline(_ ifindex: UInt32) -> Bool {
+    (try? online(Session(ifindex).request(probeURL))) ?? false
+}
+
+func awaitOpen(_ ifindex: UInt32, _ claimed: () -> Bool) -> Double? {
+    let started = now()
+    while now() - started < openWait && claimed() {
+        if probeOnline(ifindex) {
+            return now() - started
+        }
+        Thread.sleep(forTimeInterval: 0.5)
+    }
+    return nil
+}
+
+func process(_ ifindex: UInt32, _ trace: @escaping (String) -> Void, _ claimed: () -> Bool) throws -> Outcome {
+    let session = Session(ifindex, trace: trace)
+    let reply = try session.request(probeURL)
+    if online(reply) {
+        return Outcome(ok: true, text: "already online")
+    }
+    guard let location = reply.header("Location").first else { throw Failure.unrecognized }
+    let outcome = try authenticate(session, join(probeURL, location))
+    if !outcome.ok {
+        return outcome
+    }
+    guard let waited = awaitOpen(ifindex, claimed) else {
+        if !claimed() {
+            return Outcome(ok: false, text: "network changed")
+        }
+        return Outcome(ok: false, text: "authorized but still offline")
+    }
+    trace(String(format: "online after %.1fs", waited))
+    return outcome
+}
+
+// MARK: Service
+
+let stampFormat: DateFormatter = {
+    let format = DateFormatter()
+    format.locale = Locale(identifier: "en_US_POSIX")
+    format.dateFormat = "yyyy-MM-dd HH:mm:ss"
+    return format
+}()
+
+func log(_ line: String) {
+    print("\(stampFormat.string(from: Date())) \(line)")
+    fflush(stdout)
+}
+
+func handle(_ interface: String, _ claimed: () -> Bool) -> Bool {
+    let started = now()
+    let ifindex = if_nametoindex(interface)
+    guard ifindex != 0 else { return false }
+    var trace: [String] = []
+    var outcome: Outcome
+    while true {
+        trace = []
+        do {
+            outcome = try process(ifindex, { trace.append($0) }, claimed)
+        } catch Failure.network(let reason) {
+            trace.append("failed: \(reason)")
+            outcome = Outcome(ok: false, text: "network unreachable")
+            if now() - started < retryWindow {
+                Thread.sleep(forTimeInterval: 1)
+                continue
+            }
+        } catch {
+            outcome = Outcome(ok: false, text: "unrecognized portal")
+        }
+        break
+    }
+    for line in trace {
+        log("  \(line)")
+    }
+    log(outcome.text + String(format: " (%.1fs)", now() - started))
+    if !claimed() {
+        return false
+    }
+    if !outcome.ok && !probeOnline(ifindex) {
+        _ = launch("/usr/bin/open", [probeURL])
+        log("opened portal in browser")
+        return true
+    }
+    if !outcome.ok {
+        log("online anyway")
+    }
+    _ = CNMarkPortalOnline(interface as CFString)
+    return true
+}
+
+func stages() -> [String: String] {
+    guard let store,
+        let values = SCDynamicStoreCopyMultiple(store, nil, [stageKeys] as CFArray) as? [String: Any]
+    else { return [:] }
+    var result: [String: String] = [:]
+    for (key, value) in values {
+        let parts = key.components(separatedBy: "/")
+        if parts.count > 3, let stage = (value as? [String: Any])?["Stage"] as? String {
+            result[parts[3]] = stage
+        }
+    }
+    return result
+}
+
+func react() {
+    let waiting = Set(stages().filter { $0.value == claimedStage }.keys)
+    settled.formIntersection(waiting)
+    for interface in waiting.subtracting(settled) {
+        if handle(interface, { stages()[interface] == claimedStage }) {
+            settled.insert(interface)
+        }
+    }
+}
+
+func launch(_ path: String, _ arguments: [String]) -> Bool {
+    let child = Process()
+    child.executableURL = URL(fileURLWithPath: path)
+    child.arguments = arguments
+    child.standardOutput = FileHandle.nullDevice
+    child.standardError = FileHandle.nullDevice
+    guard (try? child.run()) != nil else { return false }
+    child.waitUntilExit()
+    return child.terminationStatus == 0
+}
+
+func brewService(_ action: String) -> Bool {
+    launch("/usr/bin/env", ["brew", "services", action, serviceName])
+}
+
+func fail(_ message: String) -> Int32 {
+    FileHandle.standardError.write(Data("error: \(message)\n".utf8))
+    return 1
+}
+
+func commandOn() -> Int32 {
+    brewService("restart") ? 0 : fail("cannot start service")
+}
+
+func commandOff() -> Int32 {
+    brewService("stop") ? 0 : fail("cannot stop service")
+}
+
+func commandRun() -> Int32 {
+    guard let created = SCDynamicStoreCreate(nil, serviceName as CFString, { _, _, _ in react() }, nil),
+        SCDynamicStoreSetNotificationKeys(created, nil, [stageKeys] as CFArray),
+        SCDynamicStoreSetDispatchQueue(created, .main)
+    else {
+        log("cannot watch captive network stage")
+        return 1
+    }
+    store = created
+    if !CNSetSupportedSSIDs(ssids as CFArray) {
+        log("cannot claim SSIDs")
+    }
+    log("started")
+    react()
+    dispatchMain()
+}
+
+switch Array(CommandLine.arguments.dropFirst()) {
+case ["on"]: exit(commandOn())
+case ["off"]: exit(commandOff())
+case ["run"]: exit(commandRun())
+case ["-h"], ["--help"]: print(usage)
+default:
+    FileHandle.standardError.write(Data((usage + "\n").utf8))
+    exit(2)
+}
