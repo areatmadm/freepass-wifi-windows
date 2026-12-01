@@ -24,12 +24,12 @@ class FreepassWifi < Formula
 
   def caveats
     <<~EOS
-      Read the terms in the README, then start the service:
+      Read the terms at #{homepage}, then start the service:
         freepass-wifi on
     EOS
   end
 
   test do
-    assert_match "{on,off}", shell_output("#{bin}/freepass-wifi --help")
+    assert_match "{on,off,status}", shell_output("#{bin}/freepass-wifi --help")
   end
 end

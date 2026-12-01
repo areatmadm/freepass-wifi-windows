@@ -25,10 +25,11 @@ var store: SCDynamicStore?
 var settled = Set<String>()
 
 let usage = """
-    usage: freepass-wifi {on,off}
+    usage: freepass-wifi {on,off,status}
 
-      on    start sending the portal consent on each join
-      off   stop sending it
+      on      start sending the portal consent on each join
+      off     stop sending it
+      status  show whether it is on
     """
 
 struct Outcome {
@@ -544,7 +545,7 @@ func handle(_ interface: String, _ claimed: () -> Bool) -> Bool {
         return false
     }
     if !outcome.ok && !probeOnline(ifindex) {
-        _ = launch("/usr/bin/open", [probeURL])
+        _ = execute("/usr/bin/open", [probeURL])
         log("opened portal in browser")
         return true
     }
@@ -579,19 +580,21 @@ func react() {
     }
 }
 
-func launch(_ path: String, _ arguments: [String]) -> Bool {
+func execute(_ path: String, _ arguments: [String]) -> (ok: Bool, output: Data) {
     let child = Process()
+    let output = Pipe()
     child.executableURL = URL(fileURLWithPath: path)
     child.arguments = arguments
-    child.standardOutput = FileHandle.nullDevice
+    child.standardOutput = output
     child.standardError = FileHandle.nullDevice
-    guard (try? child.run()) != nil else { return false }
+    guard (try? child.run()) != nil else { return (false, Data()) }
+    let data = output.fileHandleForReading.readDataToEndOfFile()
     child.waitUntilExit()
-    return child.terminationStatus == 0
+    return (child.terminationStatus == 0, data)
 }
 
-func brewService(_ action: String) -> Bool {
-    launch("/usr/bin/env", ["brew", "services", action, serviceName])
+func brewService(_ arguments: String...) -> (ok: Bool, output: Data) {
+    execute("/usr/bin/env", ["brew", "services"] + arguments)
 }
 
 func fail(_ message: String) -> Int32 {
@@ -599,12 +602,28 @@ func fail(_ message: String) -> Int32 {
     return 1
 }
 
+func report() -> Int32 {
+    let result = brewService("info", serviceName, "--json")
+    guard result.ok,
+        let services = try? JSONSerialization.jsonObject(with: result.output) as? [[String: Any]],
+        let service = services.first
+    else { return fail("cannot read service status") }
+    if service["running"] as? Bool == true {
+        print("freepass-wifi is on")
+    } else if service["loaded"] as? Bool == true {
+        print("freepass-wifi is on but not running")
+    } else {
+        print("freepass-wifi is off")
+    }
+    return 0
+}
+
 func commandOn() -> Int32 {
-    brewService("restart") ? 0 : fail("cannot start service")
+    brewService("restart", serviceName).ok ? report() : fail("cannot start service")
 }
 
 func commandOff() -> Int32 {
-    brewService("stop") ? 0 : fail("cannot stop service")
+    brewService("stop", serviceName).ok ? report() : fail("cannot stop service")
 }
 
 func commandRun() -> Int32 {
@@ -627,6 +646,7 @@ func commandRun() -> Int32 {
 switch Array(CommandLine.arguments.dropFirst()) {
 case ["on"]: exit(commandOn())
 case ["off"]: exit(commandOff())
+case ["status"]: exit(report())
 case ["run"]: exit(commandRun())
 case ["-h"], ["--help"]: print(usage)
 default:

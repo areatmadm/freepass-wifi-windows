@@ -2,12 +2,6 @@
 
 스타벅스 와이파이(`KT_starbucks`)에 연결하면 와이파이 인증 페이지 없이 바로 인터넷을 쓸 수 있게 합니다. 인증 페이지의 "무료 인터넷 사용하기" 버튼을 대신 눌러 줍니다. macOS 전용입니다.
 
-## 상태
-
-인증 페이지의 각 단계는 매장에서 확인했으며, 이 코드는 아직 매장에서 실행해 보지 않았습니다.
-
-분석 내용은 [docs/teardown.md](docs/teardown.md)에 있습니다.
-
 ## 설치
 
 ```
@@ -26,7 +20,7 @@ freepass-wifi on
 
 약관 전문은 인증 페이지에 표시되며, 개인정보처리방침은 <https://first.wifi.olleh.com/starbucks/privacy_new.html>에서 볼 수 있습니다.
 
-끄려면 `freepass-wifi off`를 실행합니다.
+끄려면 `freepass-wifi off`를 실행합니다. 켜져 있는지는 `freepass-wifi status`로 확인할 수 있습니다.
 
 ## 동작
 
@@ -37,3 +31,17 @@ freepass-wifi on
 다른 와이파이에서는 아무 요청도 보내지 않습니다.
 
 로그는 `$(brew --prefix)/var/log/freepass-wifi.log`에 남습니다.
+
+## 업데이트
+
+```
+brew upgrade freepass-wifi
+freepass-wifi on
+```
+
+## 삭제
+
+```
+freepass-wifi off
+brew uninstall freepass-wifi
+```
