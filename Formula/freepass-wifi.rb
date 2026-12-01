@@ -6,6 +6,12 @@ class FreepassWifi < Formula
   license "MIT"
   head "https://github.com/kecan0406/homebrew-freepass-wifi.git", branch: "main"
 
+  bottle do
+    root_url "https://github.com/kecan0406/homebrew-freepass-wifi/releases/download/v0.1.1"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "5be638292b9b17e025216084e9a6df228081b4419b6113db86b5f1810508fb74"
+    sha256 cellar: :any_skip_relocation, sequoia:       "3d38c8c014ad9c4a5317bdb2888ebbb077c50271430e67f4d6181fa5d7a547b2"
+  end
+
   depends_on :macos
 
   def install
