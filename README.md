@@ -37,7 +37,3 @@ freepass-wifi on
 다른 와이파이에서는 아무 요청도 보내지 않습니다.
 
 로그는 `$(brew --prefix)/var/log/freepass-wifi.log`에 남습니다.
-
-## 하지 않는 것
-
-버튼을 누를 때와 같은 요청만 보냅니다. MAC 주소 변조나 인증 우회는 다루지 않습니다.
