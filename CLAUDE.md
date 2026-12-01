@@ -22,9 +22,7 @@ Do not run `freepass-wifi on` or `off` while developing: they restart or stop th
 
 ## Release
 
-1. Tag `vX.Y.Z` on main and push the tag.
-2. `curl -sL https://github.com/kecan0406/homebrew-freepass-wifi/archive/refs/tags/vX.Y.Z.tar.gz | shasum -a 256`
-3. Set `url` and `sha256` in the formula, commit, push.
+Tag `vX.Y.Z` on main and push the tag. `.github/workflows/release.yml` then points the formula's `url` and `sha256` at the tag, builds bottles on macOS 15 (arm64 and Intel), attaches them to the GitHub release, and commits the `bottle do` block to main. Pull main afterwards. To bottle an existing tag, run the workflow by hand with that tag.
 
 ## Rules
 

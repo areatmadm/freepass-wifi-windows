@@ -1,0 +1,92 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, e.g. v0.1.1
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  TAP: kecan0406/freepass-wifi
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  formula:
+    runs-on: ubuntu-latest
+    outputs:
+      commit: ${{ steps.push.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - id: push
+        run: |
+          url="https://github.com/${GITHUB_REPOSITORY}/archive/refs/tags/${TAG}.tar.gz"
+          sha=$(curl -fsSL "$url" | sha256sum | cut -d' ' -f1)
+          sed -i -E "s|^  url \".*\"|  url \"${url}\"|; s|^  sha256 \".*\"|  sha256 \"${sha}\"|" Formula/freepass-wifi.rb
+          if ! git diff --quiet; then
+            git config user.name github-actions
+            git config user.email github-actions@users.noreply.github.com
+            git commit -am "Point the formula at ${TAG}"
+            git push origin HEAD:main
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  bottle:
+    needs: formula
+    strategy:
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.formula.outputs.commit }}
+      - run: |
+          taps="$(brew --repository)/Library/Taps/kecan0406"
+          mkdir -p "$taps"
+          ln -s "$GITHUB_WORKSPACE" "$taps/homebrew-freepass-wifi"
+          brew install --build-bottle "$TAP/freepass-wifi"
+          brew bottle --json --root-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}" "$TAP/freepass-wifi"
+          jq -r '.[].bottle.tags[] | "\(.local_filename) \(.filename)"' *.bottle.json |
+            while read -r local name; do mv "$local" "$name"; done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bottle-${{ matrix.os }}
+          path: |
+            *.bottle.tar.gz
+            *.bottle.json
+
+  publish:
+    needs: [formula, bottle]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/bottles
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BOTTLES: ${{ runner.temp }}/bottles
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --title "$TAG" --notes ""
+          gh release upload "$TAG" "$BOTTLES"/*.bottle.tar.gz --clobber
+          taps="$(brew --repository)/Library/Taps/kecan0406"
+          mkdir -p "$taps"
+          ln -s "$GITHUB_WORKSPACE" "$taps/homebrew-freepass-wifi"
+          brew bottle --merge --write --no-commit "$BOTTLES"/*.bottle.json
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          git commit -am "Add ${TAG} bottles"
+          git push origin HEAD:main
