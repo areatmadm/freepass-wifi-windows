@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "freepass-wifi Windows port log line (JSON Lines, schema version 1)",
+  "description": "docs/porting-plan.md section 4. One JSON object per line. Common fields are validated at the root; each event adds its own fields through if/then. Unknown fields are rejected (unevaluatedProperties).",
+  "type": "object",
+  "required": ["v", "ts", "mono_ms", "impl", "ver", "run", "event"],
+  "properties": {
+    "v": { "const": 1, "description": "Schema version." },
+    "ts": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+      "description": "UTC, ISO 8601, millisecond precision, trailing Z."
+    },
+    "mono_ms": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Monotonic clock in ms since process start. Durations are computed from this."
+    },
+    "impl": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_+-]*$",
+      "description": "Port name, for example rust or csharp."
+    },
+    "ver": { "type": "string", "minLength": 1, "maxLength": 64, "description": "Program version." },
+    "run": { "$ref": "#/$defs/id", "description": "Random ID created per process run." },
+    "join": { "$ref": "#/$defs/id", "description": "Random ID created per Wi-Fi join. Absent for events unrelated to a join." },
+    "event": {
+      "enum": ["started", "joined", "request", "request_failed", "outcome", "fallback", "ncsi", "resources", "stopped"]
+    }
+  },
+  "allOf": [
+    { "if": { "required": ["event"], "properties": { "event": { "const": "started" } } }, "then": { "$ref": "#/$defs/started" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "joined" } } }, "then": { "$ref": "#/$defs/joined" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "request" } } }, "then": { "$ref": "#/$defs/request" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "request_failed" } } }, "then": { "$ref": "#/$defs/request_failed" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "outcome" } } }, "then": { "$ref": "#/$defs/outcome" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "fallback" } } }, "then": { "$ref": "#/$defs/fallback" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "ncsi" } } }, "then": { "$ref": "#/$defs/ncsi" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "resources" } } }, "then": { "$ref": "#/$defs/resources" } },
+    { "if": { "required": ["event"], "properties": { "event": { "const": "stopped" } } }, "then": { "$ref": "#/$defs/stopped" } }
+  ],
+  "unevaluatedProperties": false,
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{6,64}$" },
+    "ms": { "type": "number", "minimum": 0 },
+    "ms_or_null": { "type": ["number", "null"], "minimum": 0 },
+    "method": { "enum": ["GET", "POST"] },
+    "masked_url": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^http://[^/?#\\s]+(?:[/][^?#\\s]*)?(?:\\?[^#\\s]*)?$",
+      "not": { "pattern": "[?&](?:ID|ip|mac|ap_mac)=(?!<masked>(?:&|$))" },
+      "description": "Logged URL, http only, no fragment. The query values of ID, ip, mac and ap_mac must be <masked>. For portals whose key list is not settled, all query values must be masked (not machine-checkable here)."
+    },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Short English system message. Never a response body, cookie value or Location header." },
+
+    "started": {
+      "required": ["os_build"],
+      "properties": { "os_build": { "type": "string", "minLength": 1, "maxLength": 64 } },
+      "not": { "required": ["join"] }
+    },
+
+    "joined": {
+      "required": ["join", "ssid", "portal"],
+      "properties": {
+        "ssid": { "type": "string", "minLength": 1, "maxLength": 32, "description": "SSID is logged. BSSID never is." },
+        "portal": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]*$", "description": "Portal id, for example kt-starbucks or kt-starbucks-secure (see spec/portals.md)." },
+        "notify_mono_ms": { "$ref": "#/$defs/ms", "description": "OPTIONAL addition to the plan: mono_ms at which the Wlan notification was received. Needed to compute detection latency (joined.mono_ms - notify_mono_ms)." }
+      }
+    },
+
+    "request": {
+      "required": ["join", "seq", "method", "url", "status", "bytes", "dns_ms", "connect_ms", "ttfb_ms", "total_ms"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1, "description": "Request counter within one join, counting up across retry attempts." },
+        "method": { "$ref": "#/$defs/method" },
+        "url": { "$ref": "#/$defs/masked_url" },
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "bytes": { "type": "integer", "minimum": 0, "description": "Response body size. The body itself is never logged." },
+        "dns_ms": { "$ref": "#/$defs/ms" },
+        "connect_ms": { "$ref": "#/$defs/ms" },
+        "ttfb_ms": { "$ref": "#/$defs/ms" },
+        "total_ms": { "$ref": "#/$defs/ms" }
+      }
+    },
+
+    "request_failed": {
+      "required": ["join", "seq", "method", "url", "stage", "reason"],
+      "properties": {
+        "seq": { "type": "integer", "minimum": 1 },
+        "method": { "$ref": "#/$defs/method" },
+        "url": { "$ref": "#/$defs/masked_url" },
+        "stage": { "enum": ["dns", "connect", "send", "receive"] },
+        "reason": { "$ref": "#/$defs/reason" }
+      }
+    },
+
+    "outcome": {
+      "required": ["join", "ok", "result", "code", "attempts", "auth_ms", "open_ms", "total_ms"],
+      "properties": {
+        "ok": { "type": "boolean" },
+        "result": {
+          "enum": [
+            "authorized",
+            "already authorized",
+            "already online",
+            "consent rejected",
+            "authorized but still offline",
+            "network changed",
+            "network unreachable",
+            "unrecognized portal"
+          ]
+        },
+        "step": {
+          "enum": ["probe", "entry", "branch", "consent_page", "consent_fields"],
+          "description": "Only with result 'unrecognized portal'. Which object of the flow had an unexpected shape. See spec/portals.md for the meaning of each value."
+        },
+        "code": {
+          "type": ["string", "null"],
+          "pattern": "^\\w{1,32}$",
+          "description": "result_cd returned by the portal, 'unreadable' if the reply had none, null if no consent reply was read."
+        },
+        "attempts": { "type": "integer", "minimum": 1 },
+        "auth_ms": { "$ref": "#/$defs/ms_or_null", "description": "First probe request until the consent request answered. null when the consent request was not reached." },
+        "open_ms": { "$ref": "#/$defs/ms_or_null", "description": "Consent request answered until a direct probe succeeded. null when not waited for or not reached." },
+        "total_ms": { "$ref": "#/$defs/ms", "description": "joined until outcome." }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "result": { "const": "unrecognized portal" } } },
+          "then": { "required": ["step"] },
+          "else": { "not": { "required": ["step"] } }
+        },
+        {
+          "if": { "properties": { "result": { "enum": ["authorized", "already authorized", "already online"] } } },
+          "then": { "properties": { "ok": { "const": true } } },
+          "else": { "properties": { "ok": { "const": false } } }
+        },
+        {
+          "if": { "properties": { "result": { "const": "consent rejected" } } },
+          "then": { "properties": { "code": { "type": "string" } } }
+        }
+      ]
+    },
+
+    "fallback": {
+      "required": ["join", "reason"],
+      "properties": { "reason": { "$ref": "#/$defs/reason" } }
+    },
+
+    "ncsi": {
+      "required": ["state"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Internet connectivity state as Windows sees it. The value set is not fixed yet (porting plan: open item). tools/bench treats 'internet' as connected; change with --ncsi-online-state."
+        }
+      }
+    },
+
+    "resources": {
+      "required": ["rss_kb", "cpu_ms", "handles"],
+      "properties": {
+        "rss_kb": { "type": "integer", "minimum": 0 },
+        "cpu_ms": { "$ref": "#/$defs/ms", "description": "Cumulative process CPU time." },
+        "handles": { "type": "integer", "minimum": 0 }
+      },
+      "description": "join is absent for the sample taken 60 s after start and present for samples taken after an outcome. tools/bench relies on this."
+    },
+
+    "stopped": {
+      "required": ["reason"],
+      "properties": { "reason": { "$ref": "#/$defs/reason" } },
+      "not": { "required": ["join"] }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- synthetic: hand-made from docs/teardown.md and the Swift regexes. Not a capture. -->
+<html>
+<head><meta charset="utf-8"><title>redirection</title></head>
+<body onload="document.forms[0].submit();">
+<script type="text/javascript">
+document.cookie = "mac=02:70:6c:65:61:6b";
+document.cookie = "mac_addr=02:70:6c:65:61:6b";
+document.cookie = "ip=192.0.2.123";
+document.cookie = "ssid=KT_starbucks_Secure";
+document.cookie = "apmodel=SYNTH-AP-1";
+document.cookie = "apurl=synthetic-apurl";
+document.cookie = "firstflag=starbucks";
+</script>
+<form name="redirect" method="post" action="/starbucks/index_kr.html">
+<input type="hidden" name="ID" value="SYNTHID-9f3a7c21b84e5d60">
+<input type="hidden" name="ip" value="192.0.2.123">
+<input type="hidden" name="mac" value="02:70:6c:65:61:6b">
+<input type="hidden" name="url" value="http://captive.apple.com/hotspot-detect.html">
+<input type="hidden" name="firstflag" value="starbucks">
+<input type="hidden" name="branchflag" value="">
+<input type="hidden" name="ssid" value="KT_starbucks_Secure">
+<input type="hidden" name="mmcap" value="">
+<input type="hidden" name="hotspot" value="">
+<input type="hidden" name="apmodel" value="SYNTH-AP-1">
+<input type="hidden" name="conn_check" value="">
+<input type="hidden" name="apurl" value="synthetic-apurl">
+<input type="hidden" name="rand" value="synth-rand-0001">
+<input type="hidden" name="result" value="">
+<input type="hidden" name="ap_mac" value="02:41:50:4d:41:43">
+</form>
+</body>
+</html>

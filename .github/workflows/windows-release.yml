@@ -1,0 +1,178 @@
+# Windows release: build the three release exes and attach them to a DRAFT GitHub Release.
+#
+# Fork-only file. It does not touch .github/workflows/release.yml (upstream's macOS release).
+# The two never collide: that one fires on tags "v*", this one only on "win-v*" (a tag named
+# win-v0.1.0 does not match the glob v*, because the glob must match from the first character).
+# Never push a "v*" tag in this fork: it would start the macOS release.
+#
+# - Nothing is published automatically. The release is created as a draft; a person publishes it.
+# - No signing: the exes are unsigned, Windows SmartScreen may warn. The release notes say so.
+# - No winget / Scoop manifests: the distribution channel is undecided (docs/porting-plan.md, AGENTS.md).
+# - No secrets. Only the built-in GITHUB_TOKEN is used, and only the release job may write contents.
+# - Release builds only. The test builds (FREEPASS_TEST_MAP, scenario entry point) are never packaged;
+#   each build script also fails if test-hook strings are found in the release exe.
+# - This workflow does not run the scenarios. Run windows-ci (or the checks in AGENTS.md) on the same
+#   commit before tagging. See the notes for a reusable-workflow gate if that is wanted.
+#
+# NOT CHECKED before writing: versions of actions other than checkout/upload-artifact/download-artifact
+# (copied from release.yml); the runner images' .NET SDK, Rust and MSVC; whether `gh` on ubuntu-latest
+# behaves as assumed. Verify on the first run, with a throwaway tag, before relying on it.
+
+name: windows-release
+
+on:
+  push:
+    tags: ["win-v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release, must start with win-v, e.g. win-v0.1.0
+        required: true
+
+# Read-only by default; the release job below raises contents to write for itself only.
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
+# One release run per tag at a time; never cancel a run that is uploading.
+concurrency:
+  group: windows-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check-tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tag must start with win-v
+        run: |
+          case "$TAG" in
+            win-v[0-9]*) ;;
+            *) echo "::error::tag '$TAG' does not start with win-v<digit>; refusing (v* tags belong to the macOS release)"; exit 1 ;;
+          esac
+          if ! printf '%s' "$TAG" | grep -Eq '^win-v[0-9][0-9A-Za-z.+_-]*$'; then
+            echo "::error::tag '$TAG' has characters outside [0-9A-Za-z.+_-]"; exit 1
+          fi
+
+  build:
+    needs: check-tag
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: true # a release with a missing exe is not wanted
+      matrix:
+        include:
+          # windows/cpp and windows/python are not released (in progress, no chosen port). Add entries here later.
+          - name: rust
+            dotnet: false
+            rust: true
+            build: windows/rust/build.ps1
+            exe: windows/rust/bin/freepass-wifi.exe
+          - name: csharp-netfx
+            dotnet: true
+            rust: false
+            build: windows/csharp/build.ps1
+            exe: windows/csharp/bin/freepass-wifi.exe
+          - name: csharp-net11-aot
+            dotnet: true
+            rust: false
+            build: windows/csharp/build-aot.ps1
+            exe: windows/csharp/bin/net11-aot/freepass-wifi.exe
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+
+      # version unverified, check before the first real run
+      - if: matrix.dotnet
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "11.0.x" # see windows-ci.yml: GA vs preview of 11.0.x is not known
+
+      # Assumes rustup is on the runner image (unverified); fails loudly if not.
+      - if: matrix.rust
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+          rustup default stable-x86_64-pc-windows-msvc
+
+      # -Release: release exe only, no test build. The script fails if FREEPASS_TEST... strings are in it.
+      - name: Build release exe
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File ${{ matrix.build }} -Release
+
+      - name: Zip and checksum
+        run: |
+          zip_name="freepass-wifi-${TAG}-windows-${{ matrix.name }}.zip"
+          mkdir -p "$RUNNER_TEMP/stage" "$RUNNER_TEMP/dist"
+          cp "${{ matrix.exe }}" "$RUNNER_TEMP/stage/freepass-wifi.exe"
+          cp LICENSE "$RUNNER_TEMP/stage/LICENSE"
+          STAGE="$(cygpath -w "$RUNNER_TEMP/stage")" ZIP="$(cygpath -w "$RUNNER_TEMP/dist/$zip_name")" \
+            powershell -NoProfile -Command 'Compress-Archive -Path (Join-Path $env:STAGE "*") -DestinationPath $env:ZIP -CompressionLevel Optimal'
+          (cd "$RUNNER_TEMP/dist" && sha256sum "$zip_name" > "$zip_name.sha256" && cat "$zip_name.sha256")
+          ls -l "$RUNNER_TEMP/dist"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/dist/*.zip
+            ${{ runner.temp }}/dist/*.sha256
+          if-no-files-found: error
+
+  release:
+    needs: [check-tag, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the only job that writes
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: ${{ runner.temp }}/dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          ls -l "$dist"
+          [ "$(ls "$dist"/*.zip | wc -l)" -eq 3 ] || { echo "::error::expected 3 zips"; exit 1; }
+
+          # Never overwrite a published release; only reuse an existing draft.
+          if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            [ "$state" = "true" ] || { echo "::error::release $TAG already exists and is published"; exit 1; }
+            existing=1
+          fi
+
+          {
+            echo "Experimental Windows build of freepass-wifi. Not tested at a store. Not signed."
+            echo
+            echo "- The exes are NOT code-signed. Windows SmartScreen may warn on first run (\"Windows protected your PC\")."
+            echo "  Check the SHA-256 below against the .sha256 file before running."
+            echo "- Three builds of the same agent are attached: rust, csharp-netfx (needs .NET Framework 4.8, already in Windows 10/11),"
+            echo "  csharp-net11-aot (self-contained Native AOT, win-x64). Which one is kept is undecided."
+            echo "- Only the release builds are included (no test hooks). This workflow does not run the scenario tests;"
+            echo "  see the windows-ci run for the same commit."
+            echo "- No winget or Scoop package; the distribution channel is undecided."
+            echo "- Terms each request agrees to: see README.md."
+            echo
+            echo "Built from tag ${TAG}."
+            echo
+            echo "SHA-256 of the zips:"
+            echo '```'
+            cat "$dist"/*.sha256
+            echo '```'
+          } > "$RUNNER_TEMP/notes.md"
+
+          if [ -z "${existing:-}" ]; then
+            gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+          gh release upload "$TAG" "$dist"/*.zip "$dist"/*.sha256 --clobber
+          echo "Draft release $TAG is ready. Review and publish it by hand."

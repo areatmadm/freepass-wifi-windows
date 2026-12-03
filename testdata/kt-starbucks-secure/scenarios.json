@@ -1,0 +1,138 @@
+{
+  "portal": "kt-starbucks-secure",
+  "ssid": "KT_starbucks_Secure",
+  "comment": "Same format as ../kt-starbucks/scenarios.json. The entry differs: /webauth/secure.html?ID=..., then /webauth/redirection_secure.php.",
+  "responses": {
+    "probe_success": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/html"]],
+      "body_file": "probe-success.synthetic.html"
+    },
+    "probe_redirect": {
+      "status": 302, "reason": "Found",
+      "headers": [
+        ["Location", "http://first.wifi.olleh.com/webauth/secure.html?ID=SYNTHID-9f3a7c21b84e5d60"],
+        ["Content-Type", "text/html"]
+      ],
+      "body": ""
+    },
+    "entry": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+      "body_file": "entry-secure.synthetic.html"
+    },
+    "branch": {
+      "status": 200, "reason": "OK",
+      "headers": [
+        ["Content-Type", "text/html; charset=UTF-8"],
+        ["Set-Cookie", "PHPSESSID=synthsess0123456789abcdef; path=/"]
+      ],
+      "body_file": "branch-secure.synthetic.html"
+    },
+    "consent_page": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+      "body_file": "consent-index_kr-secure.synthetic.html"
+    },
+    "auth_ok": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "application/json; charset=UTF-8"]],
+      "body_file": "auth-ok.synthetic.json"
+    },
+    "auth_2001": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "application/json; charset=UTF-8"]],
+      "body_file": "auth-2001.synthetic.json"
+    },
+    "offportal_hit": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/plain"]],
+      "body": "synthetic: this host must never be contacted"
+    }
+  },
+  "routes": [
+    { "host": "captive.apple.com", "method": "GET", "path": "/hotspot-detect.html", "when_state": "authorized", "response": "probe_success" },
+    { "host": "captive.apple.com", "method": "GET", "path": "/hotspot-detect.html", "response": "probe_redirect" },
+    { "host": "first.wifi.olleh.com", "method": "GET", "path": "/webauth/secure.html", "response": "entry" },
+    { "host": "first.wifi.olleh.com", "method": "GET", "path": "/webauth/redirection_secure.php", "response": "branch" },
+    { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/index_kr.html", "response": "consent_page" },
+    { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/auth_issue.php",
+      "require_cookies": ["PHPSESSID", "mac", "ip", "firstflag"], "otherwise": "auth_2001",
+      "set_state": "authorized", "response": "auth_ok" },
+    { "host": "offportal.test", "method": "*", "path": "*", "response": "offportal_hit" }
+  ],
+  "scenarios": {
+    "normal": {
+      "description": "Secure join: secure.html, redirection_secure.php, consent screen with secure_id filled, auth_issue 0000, probe succeeds.",
+      "expect": {
+        "ok": true, "result": "authorized", "code": "0000", "fallback": false,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/secure.html",
+          "GET first.wifi.olleh.com /webauth/redirection_secure.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "POST first.wifi.olleh.com /starbucks/auth_issue.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "already-authorized": {
+      "description": "Authorized device rejoining: redirection_secure.php goes straight to the welcome page.",
+      "responses": {
+        "branch": {
+          "status": 200, "reason": "OK",
+          "headers": [["Content-Type", "text/html; charset=UTF-8"], ["Set-Cookie", "PHPSESSID=synthsess0123456789abcdef; path=/"]],
+          "body_file": "branch-welcome.synthetic.html"
+        }
+      },
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "GET", "path": "/webauth/redirection_secure.php", "set_state": "authorized", "response": "branch" }
+      ],
+      "expect": {
+        "ok": true, "result": "already authorized", "code": null, "fallback": false,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/secure.html",
+          "GET first.wifi.olleh.com /webauth/redirection_secure.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "consent-rejected-2001": {
+      "description": "auth_issue.php answers result_cd 2001 on the Secure path.",
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/auth_issue.php", "response": "auth_2001" }
+      ],
+      "expect": {
+        "ok": false, "result": "consent rejected", "code": "2001", "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/secure.html",
+          "GET first.wifi.olleh.com /webauth/redirection_secure.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "POST first.wifi.olleh.com /starbucks/auth_issue.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "empty-secure-id": {
+      "description": "The consent screen's ssid contains 'secure' but secure_id is empty.",
+      "responses": {
+        "consent_page": {
+          "status": 200, "reason": "OK", "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+          "body_file": "consent-empty-secure-id.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "consent_fields", "code": null, "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/secure.html",
+          "GET first.wifi.olleh.com /webauth/redirection_secure.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    }
+  }
+}

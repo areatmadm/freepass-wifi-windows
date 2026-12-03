@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Native AOT build of the same sources as build.ps1 (src\*.cs). See ..\README.md. -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>freepass-wifi</AssemblyName>
+    <RootNamespace>FreepassWifi</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <PublishAot>true</PublishAot>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <!-- Size switches. Effect on the 2.86 MB release exe, measured one at a time (see ..\README.md):
+         InvariantGlobalization=false +210 KB, UseSystemResourceKeys=false +30 KB,
+         StackTraceSupport/IlcGenerateStackTraceData on +240 KB, EventSourceSupport=true +1.2 MB,
+         DebuggerSupport=true +390 KB, OptimizationPreference=Speed +600 KB.
+         No effect, so not set: IlcFoldIdenticalMethodBodies, MetadataUpdaterSupport. -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <StackTraceSupport>false</StackTraceSupport>
+    <IlcGenerateStackTraceData>false</IlcGenerateStackTraceData>
+    <EventSourceSupport>false</EventSourceSupport>
+    <DebuggerSupport>false</DebuggerSupport>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <!-- Test build: dotnet publish -p:TestBuild=true  (adds the TEST symbol and a separate output folder). -->
+  <PropertyGroup Condition="'$(TestBuild)' == 'true'">
+    <DefineConstants>$(DefineConstants);TEST</DefineConstants>
+    <IntermediateOutputPath>obj-test\</IntermediateOutputPath>
+    <AssemblyName>freepass-wifi-test</AssemblyName>
+    <PublishDir>$(MSBuildProjectDirectory)\..\bin\net11-aot-test\</PublishDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TestBuild)' != 'true'">
+    <PublishDir>$(MSBuildProjectDirectory)\..\bin\net11-aot\</PublishDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\src\*.cs" />
+  </ItemGroup>
+</Project>

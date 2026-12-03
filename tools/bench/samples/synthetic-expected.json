@@ -1,0 +1,48 @@
+{
+  "rust": {
+    "joins": 40,
+    "median_program_ms": 4.521348771187945,
+    "median_total_ms": 1521.850159284746,
+    "median_detect_ms": 2.231943538522164,
+    "n_program": 33
+  },
+  "csharp": {
+    "joins": 40,
+    "median_program_ms": 14.846501284520855,
+    "median_total_ms": 1571.271108876419,
+    "median_detect_ms": 7.279077220614581,
+    "n_program": 32
+  },
+  "invalid": [
+    "valid control line",
+    "unrecognized portal without step",
+    "step on a result that is not unrecognized portal",
+    "ok disagrees with result",
+    "unknown result",
+    "unknown step",
+    "consent rejected without code",
+    "unmasked mac in url",
+    "https url",
+    "extra field",
+    "missing field",
+    "bad timestamp",
+    "negative duration",
+    "wrong version",
+    "join on started",
+    "request without join",
+    "unknown event",
+    "method not allowed",
+    "not json"
+  ],
+  "leak": [
+    "clean control line",
+    "device MAC in reason",
+    "device MAC, upper case, dashes",
+    "AP MAC without separators",
+    "device MAC percent-encoded",
+    "device IP in reason",
+    "secure ID in reason",
+    "cookie value in reason",
+    "near miss, must not match (IP)"
+  ]
+}
