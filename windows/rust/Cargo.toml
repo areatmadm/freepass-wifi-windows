@@ -1,0 +1,38 @@
+[package]
+name = "freepass-wifi"
+version = "0.1.0"
+edition = "2021"
+description = "freepass-wifi Windows port (Rust)"
+publish = false
+
+[features]
+# Test-only entry points (FREEPASS_TEST_MAP, scenario runner). Never enabled for release.
+test-hooks = []
+
+[dependencies.windows]
+version = "0.101"
+default-features = false
+features = [
+  "Win32_Foundation",
+  "Win32_Security",
+  "Win32_NetworkManagement_Ndis",
+  "Win32_NetworkManagement_IpHelper",
+  "Win32_NetworkManagement_WiFi",
+  "Win32_Networking_WinSock",
+  "Win32_Networking_NetworkListManager",
+  "Win32_System_Com",
+  "Win32_System_Console",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Registry",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

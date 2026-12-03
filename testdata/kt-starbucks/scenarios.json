@@ -1,0 +1,353 @@
+{
+  "portal": "kt-starbucks",
+  "ssid": "KT_starbucks",
+  "comment": "Responses and routes are shared. A scenario may override named responses (responses) and put routes in front of the shared ones (routes_first). Hosts are matched on the Host header without port; paths ignore the query.",
+  "responses": {
+    "probe_success": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/html"]],
+      "body_file": "probe-success.synthetic.html"
+    },
+    "probe_redirect": {
+      "status": 302, "reason": "Found",
+      "headers": [
+        ["Location", "http://first.wifi.olleh.com/webauth/index.html?ip=192.0.2.123&mac=02:70:6c:65:61:6b&url=http%3A%2F%2Fcaptive.apple.com%2Fhotspot-detect.html&ssid=KT_starbucks&ap_mac=02:41:50:4d:41:43&apmodel=SYNTH-AP-1"],
+        ["Content-Type", "text/html"]
+      ],
+      "body": ""
+    },
+    "entry": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+      "body_file": "entry-index.synthetic.html"
+    },
+    "branch": {
+      "status": 200, "reason": "OK",
+      "headers": [
+        ["Content-Type", "text/html; charset=UTF-8"],
+        ["Set-Cookie", "PHPSESSID=synthsess0123456789abcdef; path=/"]
+      ],
+      "body_file": "branch-redirection.synthetic.html"
+    },
+    "consent_page": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+      "body_file": "consent-index_kr.synthetic.html"
+    },
+    "auth_ok": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "application/json; charset=UTF-8"]],
+      "body_file": "auth-ok.synthetic.json"
+    },
+    "auth_2001": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "application/json; charset=UTF-8"]],
+      "body_file": "auth-2001.synthetic.json"
+    },
+    "auth_3001": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "application/json; charset=UTF-8"]],
+      "body_file": "auth-3001.synthetic.json"
+    },
+    "silent": { "behavior": "close_silently" },
+    "reset": { "behavior": "reset" },
+    "hang": { "behavior": "hang" },
+    "entry_truncated": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+      "body_file": "entry-index.synthetic.html",
+      "behavior": "truncate"
+    },
+    "offportal_hit": {
+      "status": 200, "reason": "OK",
+      "headers": [["Content-Type", "text/plain"]],
+      "body": "synthetic: this host must never be contacted"
+    }
+  },
+  "routes": [
+    { "host": "captive.apple.com", "method": "GET", "path": "/hotspot-detect.html", "when_state": "authorized", "response": "probe_success" },
+    { "host": "captive.apple.com", "method": "GET", "path": "/hotspot-detect.html", "response": "probe_redirect" },
+    { "host": "first.wifi.olleh.com", "method": "GET", "path": "/webauth/index.html", "response": "entry" },
+    { "host": "first.wifi.olleh.com", "method": "GET", "path": "/webauth/redirection.php", "response": "branch" },
+    { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/index_kr.html", "response": "consent_page" },
+    { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/auth_issue.php",
+      "require_cookies": ["PHPSESSID", "mac", "ip", "firstflag"], "otherwise": "auth_3001",
+      "set_state": "authorized", "response": "auth_ok" },
+    { "host": "offportal.test", "method": "*", "path": "*", "response": "offportal_hit" }
+  ],
+  "scenarios": {
+    "normal": {
+      "description": "Normal first join: 302, entry page, branch page with cookies and hidden form, consent screen, auth_issue 0000, probe succeeds.",
+      "expect": {
+        "ok": true, "result": "authorized", "code": "0000", "fallback": false,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "POST first.wifi.olleh.com /starbucks/auth_issue.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "already-authorized": {
+      "description": "Authorized device rejoining: the branch page goes straight to the welcome page (no form). The probe passes afterwards.",
+      "responses": {
+        "branch": {
+          "status": 200, "reason": "OK",
+          "headers": [["Content-Type", "text/html; charset=UTF-8"], ["Set-Cookie", "PHPSESSID=synthsess0123456789abcdef; path=/"]],
+          "body_file": "branch-welcome.synthetic.html"
+        }
+      },
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "GET", "path": "/webauth/redirection.php", "set_state": "authorized", "response": "branch" }
+      ],
+      "expect": {
+        "ok": true, "result": "already authorized", "code": null, "fallback": false,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "already-online": {
+      "description": "The probe succeeds at once.",
+      "routes_first": [
+        { "host": "captive.apple.com", "method": "GET", "path": "/hotspot-detect.html", "response": "probe_success" }
+      ],
+      "expect": {
+        "ok": true, "result": "already online", "code": null, "fallback": false,
+        "requests": ["GET captive.apple.com /hotspot-detect.html"]
+      }
+    },
+    "consent-rejected-2001": {
+      "description": "auth_issue.php answers result_cd 2001. The state stays unauthorized, so the agent's follow-up probe still fails and it falls back to the browser.",
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/auth_issue.php", "response": "auth_2001" }
+      ],
+      "expect": {
+        "ok": false, "result": "consent rejected", "code": "2001", "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "POST first.wifi.olleh.com /starbucks/auth_issue.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "consent-rejected-3001": {
+      "description": "auth_issue.php answers result_cd 3001.",
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/auth_issue.php", "response": "auth_3001" }
+      ],
+      "expect": {
+        "ok": false, "result": "consent rejected", "code": "3001", "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "POST first.wifi.olleh.com /starbucks/auth_issue.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "consent-no-response": {
+      "description": "The server closes the connection without answering auth_issue.php but authorizes the device. Swift treats this as authorized.",
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/auth_issue.php", "set_state": "authorized", "response": "silent" }
+      ],
+      "expect": {
+        "ok": true, "result": "authorized", "code": null, "fallback": false,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "POST first.wifi.olleh.com /starbucks/auth_issue.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "authorized-still-offline": {
+      "description": "auth_issue.php answers 0000 but the probe never succeeds. SLOW: a port waits for its open-wait limit (30 s in Swift), then falls back.",
+      "slow": true,
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "POST", "path": "/starbucks/auth_issue.php", "response": "auth_ok" }
+      ],
+      "expect": { "ok": false, "result": "authorized but still offline", "code": "0000", "fallback": true }
+    },
+    "unrecognized-probe": {
+      "description": "The probe answers 200 without Success and without Location.",
+      "responses": {
+        "probe_redirect": {
+          "status": 200, "reason": "OK", "headers": [["Content-Type", "text/html"]],
+          "body_file": "probe-no-location.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "probe", "code": null, "fallback": true,
+        "requests": ["GET captive.apple.com /hotspot-detect.html", "GET captive.apple.com /hotspot-detect.html"]
+      }
+    },
+    "unrecognized-entry": {
+      "description": "The probe redirects to an https URL. Nothing may be sent to it.",
+      "responses": {
+        "probe_redirect": {
+          "status": 302, "reason": "Found",
+          "headers": [["Location", "https://first.wifi.olleh.com/webauth/index.html?ip=192.0.2.123&mac=02:70:6c:65:61:6b"]],
+          "body": ""
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "entry", "code": null, "fallback": true,
+        "requests": ["GET captive.apple.com /hotspot-detect.html", "GET captive.apple.com /hotspot-detect.html"]
+      }
+    },
+    "unrecognized-branch": {
+      "description": "The entry page has no branch link on the portal host (its only link goes to offportal.test, which must not be contacted).",
+      "responses": {
+        "entry": {
+          "status": 200, "reason": "OK", "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+          "body_file": "entry-no-branch-link.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "branch", "code": null, "fallback": true,
+        "forbidden_hosts": ["offportal.test"],
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "unrecognized-consent-page-no-form": {
+      "description": "The branch page has neither a form nor the welcome mark.",
+      "responses": {
+        "branch": {
+          "status": 200, "reason": "OK",
+          "headers": [["Content-Type", "text/html; charset=UTF-8"], ["Set-Cookie", "PHPSESSID=synthsess0123456789abcdef; path=/"]],
+          "body_file": "branch-no-form.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "consent_page", "code": null, "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "unrecognized-offportal-form": {
+      "description": "The branch page's form posts to another host (offportal.test). The agent must not POST there.",
+      "responses": {
+        "branch": {
+          "status": 200, "reason": "OK",
+          "headers": [["Content-Type", "text/html; charset=UTF-8"], ["Set-Cookie", "PHPSESSID=synthsess0123456789abcdef; path=/"]],
+          "body_file": "branch-offportal-form.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "consent_page", "code": null, "fallback": true,
+        "forbidden_hosts": ["offportal.test"],
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "unrecognized-offpath-form": {
+      "description": "The branch page's form posts to the portal host but outside /starbucks/. The agent must not POST there.",
+      "responses": {
+        "branch": {
+          "status": 200, "reason": "OK",
+          "headers": [["Content-Type", "text/html; charset=UTF-8"], ["Set-Cookie", "PHPSESSID=synthsess0123456789abcdef; path=/"]],
+          "body_file": "branch-offpath-form.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "consent_page", "code": null, "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "unrecognized-consent-fields": {
+      "description": "A value in the consent screen's data block is a variable reference, not a quoted string.",
+      "responses": {
+        "consent_page": {
+          "status": 200, "reason": "OK", "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+          "body_file": "consent-bad-shape.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "consent_fields", "code": null, "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "unrecognized-consent-firstflag": {
+      "description": "The consent screen's firstflag is not starbucks.",
+      "responses": {
+        "consent_page": {
+          "status": 200, "reason": "OK", "headers": [["Content-Type", "text/html; charset=UTF-8"]],
+          "body_file": "consent-wrong-firstflag.synthetic.html"
+        }
+      },
+      "expect": {
+        "ok": false, "result": "unrecognized portal", "step": "consent_fields", "code": null, "fallback": true,
+        "requests": [
+          "GET captive.apple.com /hotspot-detect.html",
+          "GET first.wifi.olleh.com /webauth/index.html",
+          "GET first.wifi.olleh.com /webauth/redirection.php",
+          "POST first.wifi.olleh.com /starbucks/index_kr.html",
+          "GET captive.apple.com /hotspot-detect.html"
+        ]
+      }
+    },
+    "net-reset": {
+      "description": "The probe connection is reset (RST) by the server. Ports retry for their retry window (10 s in Swift) before giving up.",
+      "routes_first": [
+        { "host": "captive.apple.com", "method": "GET", "path": "/hotspot-detect.html", "response": "reset" }
+      ],
+      "expect": { "ok": false, "result": "network unreachable", "code": null, "fallback": true, "retries": true }
+    },
+    "net-truncated": {
+      "description": "The entry page is cut off mid-body (Content-Length larger than what is sent, then close).",
+      "routes_first": [
+        { "host": "first.wifi.olleh.com", "method": "GET", "path": "/webauth/index.html", "response": "entry_truncated" }
+      ],
+      "expect": { "ok": false, "result": "network unreachable", "code": null, "fallback": true, "retries": true }
+    },
+    "net-hang": {
+      "description": "The probe is accepted and read but never answered. SLOW: the port's HTTP timeout (8 s in Swift) and retry window apply. Use --hang-seconds larger than the port's timeout.",
+      "slow": true,
+      "routes_first": [
+        { "host": "captive.apple.com", "method": "GET", "path": "/hotspot-detect.html", "response": "hang" }
+      ],
+      "expect": { "ok": false, "result": "network unreachable", "code": null, "fallback": true, "retries": true }
+    },
+    "net-refused": {
+      "description": "Connection refused. Nothing to serve: run no server on the mapped port. The mock refuses to start for this scenario.",
+      "listen": false,
+      "expect": { "ok": false, "result": "network unreachable", "code": null, "fallback": true, "retries": true }
+    }
+  }
+}

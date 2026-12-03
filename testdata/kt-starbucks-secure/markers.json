@@ -1,0 +1,10 @@
+{
+  "comment": "Synthetic marker values. They appear in the responses of this bundle and must never appear in a port log. See README.md.",
+  "markers": [
+    { "name": "device_mac", "kind": "mac", "value": "02:70:6c:65:61:6b" },
+    { "name": "ap_mac", "kind": "mac", "value": "02:41:50:4d:41:43" },
+    { "name": "device_ip", "kind": "ip", "value": "192.0.2.123" },
+    { "name": "phpsessid", "kind": "cookie", "value": "synthsess0123456789abcdef" },
+    { "name": "secure_id", "kind": "id", "value": "SYNTHID-9f3a7c21b84e5d60" }
+  ]
+}

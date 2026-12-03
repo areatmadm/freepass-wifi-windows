@@ -1,0 +1,9 @@
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "portal not completed"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "bad reply for 02:70:6c:65:61:6b"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "bad reply for 02-70-6C-65-61-6B"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "ap0241504d4143"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "q=02%3A70%3A6c%3A65%3A61%3A6b"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "from 192.0.2.123 refused"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "id SYNTHID-9f3a7c21b84e5d60"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "cookie synthsess0123456789abcdef"}
+{"v": 1, "ts": "2026-12-02T09:00:00.000Z", "mono_ms": 10, "impl": "rust", "ver": "0", "run": "run0001abcd", "join": "jjjj0001abcd", "event": "fallback", "reason": "from 192.0.2.1234 refused"}

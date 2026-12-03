@@ -1,0 +1,177 @@
+# Windows ports: build and replay the mock-portal scenarios on a Windows runner.
+#
+# Fork-only file. It does not touch .github/workflows/release.yml (upstream's macOS release, tags v*).
+# This workflow has no tag trigger, uses no secrets, and sends nothing outside the runner except the
+# package downloads the build scripts need (NuGet for the AOT build, crates.io for Rust).
+#
+# Scenario tests use only the test build's `scenario` entry point against tools/mock-portal on loopback.
+# They never run on/off/run, never write the HKCU Run value, never touch Wi-Fi (see AGENTS.md).
+#
+# Each build script already fails the release build if test-hook strings (FREEPASS_TEST...) are in the
+# release exe, so a failed "Build" step is also that check failing. Nothing here duplicates it.
+#
+# NOT CHECKED before writing (verify on the first real run):
+#   - Action versions marked "version unverified" below. Only checkout/upload-artifact are copied from release.yml.
+#   - Which .NET SDKs, Rust toolchain, Python and MSVC components the windows-latest image carries.
+#   - How long a run takes. Neither the scenario time on a hosted runner nor the AOT publish time is known.
+
+name: windows-ci
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "windows/**"
+      - "spec/**"
+      - "testdata/**"
+      - "tools/**"
+      - ".github/workflows/windows-ci.yml"
+  pull_request:
+    paths:
+      - "windows/**"
+      - "spec/**"
+      - "testdata/**"
+      - "tools/**"
+      - ".github/workflows/windows-ci.yml"
+
+# Read-only. Nothing here writes to the repository or to releases.
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1" # no telemetry leaves the runner
+  PYTHONUTF8: "1"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  port:
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # ports are independent: one failing must not hide the others
+      matrix:
+        include:
+          - name: cpp
+            dotnet: false
+            rust: false
+            pip: false
+            build: windows/cpp/build.ps1
+            scenarios: python windows/cpp/run-scenarios.py --skip-slow
+            logs: windows/cpp/out/scenarios
+          # Python needs PyInstaller (a PyPI package, pinned to the version it was developed with).
+          # Its build and check-release.py must run with plain `python` (see windows/python/README.md).
+          - name: python-onedir
+            dotnet: false
+            rust: false
+            pip: true
+            build: windows/python/build.ps1 -Form onedir
+            scenarios: python windows/python/run-scenarios.py --form onedir --skip-slow
+            logs: windows/python/out/scenarios-onedir
+          - name: rust
+            dotnet: false
+            rust: true
+            build: windows/rust/build.ps1
+            scenarios: python windows/rust/run-scenarios.py --skip-slow
+            logs: windows/rust/out/scenarios
+          - name: csharp-netfx
+            dotnet: true
+            rust: false
+            build: windows/csharp/build.ps1
+            scenarios: python windows/csharp/run-scenarios.py --skip-slow
+            logs: windows/csharp/out/scenarios
+          - name: csharp-net11-aot
+            dotnet: true
+            rust: false
+            build: windows/csharp/build-aot.ps1
+            scenarios: python windows/csharp/run-scenarios.py --aot --skip-slow
+            logs: windows/csharp/out/scenarios-net11-aot
+    steps:
+      - uses: actions/checkout@v7
+
+      # version unverified, check before the first real run
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12" # scripts use the standard library only; 3.12 is a guess that any 3.x would satisfy
+
+      # Python port only: PyInstaller from PyPI, the version the port was built and checked with (6.22.3).
+      - if: matrix.pip
+        run: python -m pip install pyinstaller==6.22.3
+
+      # version unverified, check before the first real run.
+      # The netfx build needs any .NET SDK (it only borrows Roslyn's csc.dll). The AOT build needs the .NET 11
+      # SDK (net11.0-windows). Whether 11.0.x is published as GA or only as a preview by the time this runs is
+      # not known; if setup-dotnet cannot resolve '11.0.x', set dotnet-quality: preview or pin an exact version.
+      - if: matrix.dotnet
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "11.0.x"
+
+      # Rust: no third-party action. This assumes rustup is already on the runner image (unverified).
+      # If it is not, this step fails loudly rather than downloading an installer from an unlisted source.
+      - if: matrix.rust
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
+          rustup default stable-x86_64-pc-windows-msvc
+          rustc --version
+          cargo --version
+
+      # MSVC (link.exe, needed by Rust and by Native AOT) is expected in the image's Visual Studio install.
+      # That is unverified; if linking fails, add the Build Tools VC component here.
+      - name: Tool versions (for the log; not a check)
+        run: |
+          python --version
+          dotnet --list-sdks || true
+          command -v cargo >/dev/null && cargo --version || true
+
+      - name: Build (release and test builds; the release build fails if test-hook strings remain)
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File ${{ matrix.build }}
+
+      # Slow scenarios are skipped in CI (--skip-slow). They are `net-hang` (the mock holds the connection
+      # until the port's 8 s HTTP timeout and retry window pass) and `authorized-still-offline` (the port
+      # waits out its open-wait limit, 30 s in Swift). Together with the rest, the full run is about two
+      # minutes on the dev PC (AGENTS.md); on a shared runner it is slower and timing-sensitive, so they stay
+      # a local pre-commit check. Remove --skip-slow here if the extra run time turns out acceptable.
+      # The runner script also runs validate_log.py and report.py itself and exits non-zero on any failure.
+      - name: Scenarios against tools/mock-portal (test build, loopback only)
+        run: ${{ matrix.scenarios }}
+
+      - name: Validate logs (spec/log-schema.json and marker leak check)
+        run: python tools/bench/validate_log.py "${{ matrix.logs }}/*.jsonl"
+
+      # Rust only: the hand-written parsers against Python re (testdata files plus random mutations).
+      - name: Parser diff (Rust)
+        if: matrix.name == 'rust'
+        run: python windows/rust/diff-parse.py
+
+      # Logs and the report contain only synthetic marker values (testdata/*/markers.json).
+      - name: Keep scenario logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: scenario-logs-${{ matrix.name }}
+          path: |
+            ${{ matrix.logs }}/*.jsonl
+            ${{ matrix.logs }}/report.md
+          if-no-files-found: ignore
+
+  mock-selftest:
+    # The response bundles and the mock server against the reference model. Needs no port build.
+    name: mock-portal selftest
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # version unverified, check before the first real run
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python tools/mock-portal/selftest.py --skip-slow

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- synthetic: hand-made from docs/teardown.md and the Swift regexes. Not a capture. -->
+<html>
+<head><meta charset="utf-8"><title>Starbucks WiFi</title></head>
+<body>
+<h1>무료 인터넷 사용하기 (synthetic)</h1>
+<label><input type="checkbox" id="agree"> 이용약관 및 개인정보 수집·이용에 동의합니다 (synthetic)</label>
+<a href="http://first.wifi.olleh.com/starbucks/privacy_new.html">개인정보처리방침</a>
+<button id="start">무료 인터넷 사용하기</button>
+<script type="text/javascript">
+var device = "pc";
+$("#start").click(function () {
+    if (!$("#agree").is(":checked")) { return; }
+    $.ajax({
+        type: 'POST',
+        data: {
+            'firstflag': 'other',
+            'branchflag': '',
+            'lang': 'ko',
+            'devicecode': device,
+            'ip': '192.0.2.123',
+            'secure_id': '',
+            'ssid': 'kt_starbucks',
+            'mac': '02:70:6c:65:61:6b',
+            'apmodel': 'SYNTH-AP-1',
+            'apmac': '02:41:50:4d:41:43'
+        },
+        url: 'auth_issue.php',
+        dataType: 'json',
+        success: function (res) { /* synthetic: not followed by the agent */ }
+    });
+});
+</script>
+</body>
+</html>
