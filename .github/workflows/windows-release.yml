@@ -1,4 +1,4 @@
-# Windows release: build the three release exes and attach them to a DRAFT GitHub Release.
+# Windows release: build the release exes (Rust first, C++ alongside) and attach them to a DRAFT GitHub Release.
 #
 # Fork-only file. It does not touch .github/workflows/release.yml (upstream's macOS release).
 # The two never collide: that one fires on tags "v*", this one only on "win-v*" (a tag named
@@ -6,6 +6,7 @@
 # Never push a "v*" tag in this fork: it would start the macOS release.
 #
 # - Nothing is published automatically. The release is created as a draft; a person publishes it.
+# - Rust is the one to use; C++ is attached for comparison. Both run without an installed runtime.
 # - No signing: the exes are unsigned, Windows SmartScreen may warn. The release notes say so.
 # - No winget / Scoop manifests: the distribution channel is undecided (docs/porting-plan.md, AGENTS.md).
 # - No secrets. Only the built-in GITHUB_TOKEN is used, and only the release job may write contents.
@@ -69,22 +70,19 @@ jobs:
       fail-fast: true # a release with a missing exe is not wanted
       matrix:
         include:
-          # windows/cpp and windows/python are not released (in progress, no chosen port). Add entries here later.
+          # Rust is the primary release; C++ is attached as the second build of the same agent.
+          # The C# and Python ports are not released (kept in the repo and in windows-ci). To add one back,
+          # add its matrix entry here and update the expected zip count and the notes in the release job.
           - name: rust
             dotnet: false
             rust: true
             build: windows/rust/build.ps1
             exe: windows/rust/bin/freepass-wifi.exe
-          - name: csharp-netfx
-            dotnet: true
+          - name: cpp
+            dotnet: false
             rust: false
-            build: windows/csharp/build.ps1
-            exe: windows/csharp/bin/freepass-wifi.exe
-          - name: csharp-net11-aot
-            dotnet: true
-            rust: false
-            build: windows/csharp/build-aot.ps1
-            exe: windows/csharp/bin/net11-aot/freepass-wifi.exe
+            build: windows/cpp/build.ps1
+            exe: windows/cpp/bin/freepass-wifi.exe
     steps:
       - uses: actions/checkout@v7
         with:
@@ -141,7 +139,7 @@ jobs:
         run: |
           dist="$RUNNER_TEMP/dist"
           ls -l "$dist"
-          [ "$(ls "$dist"/*.zip | wc -l)" -eq 3 ] || { echo "::error::expected 3 zips"; exit 1; }
+          [ "$(ls "$dist"/*.zip | wc -l)" -eq 2 ] || { echo "::error::expected 2 zips"; exit 1; }
 
           # Never overwrite a published release; only reuse an existing draft.
           if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
@@ -154,8 +152,8 @@ jobs:
             echo
             echo "- The exes are NOT code-signed. Windows SmartScreen may warn on first run (\"Windows protected your PC\")."
             echo "  Check the SHA-256 below against the .sha256 file before running."
-            echo "- Three builds of the same agent are attached: rust, csharp-netfx (needs .NET Framework 4.8, already in Windows 10/11),"
-            echo "  csharp-net11-aot (self-contained Native AOT, win-x64). Which one is kept is undecided."
+            echo "- Use the rust zip. The cpp zip is a second build of the same agent, attached for comparison"
+            echo "  (it can be used if the rust build fails on a machine). Only one of them may be turned on at a time."
             echo "- Only the release builds are included (no test hooks). This workflow does not run the scenario tests;"
             echo "  see the windows-ci run for the same commit."
             echo "- No winget or Scoop package; the distribution channel is undecided."

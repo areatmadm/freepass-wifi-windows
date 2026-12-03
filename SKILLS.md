@@ -47,7 +47,7 @@ Passing proves agreement with synthetic responses only.
 ## Release builds
 
 1. Windows tags are `win-v*` only, through `windows-release.yml` (draft releases). Never push `v*` tags or run `release.yml`.
-2. No port is chosen, no signing, no channel. Do not decide these without the user.
+2. Rust is the primary release and C++ is attached alongside; no other channel and no signing. Do not change these without the user.
 3. Do not commit `out/` or any `bin/`, `obj/`, `out/`, `target/`.
 
 ## Store test (**field**)

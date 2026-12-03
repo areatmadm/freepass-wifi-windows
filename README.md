@@ -37,6 +37,8 @@
 
 각 포트의 `build.ps1 -Release`가 `bin\freepass-wifi.exe`를 만듭니다(C# Native AOT는 `build-aot.ps1 -Release`, `bin\net11-aot\freepass-wifi.exe`). 서명되지 않은 실행 파일입니다.
 
+`win-v*` 태그를 올리면 GitHub Actions가 Rust와 C++ 빌드를 만들어 **초안(draft) 릴리스**로 올립니다. 쓸 것은 Rust 빌드이고, C++ 빌드는 같은 동작을 하는 두 번째 구현으로 비교용으로 함께 붙입니다. 서명되지 않았으며, 한 번에 하나만 켭니다.
+
 ## 명령
 
 | 명령 | 동작 |
