@@ -76,8 +76,13 @@ function Invoke-Build([string]$FormName, [string]$Kind) {
     "{0,-14} built in {1,5:N1} s   exe {2,11:N0} B   total {3,11:N0} B in {4} files" -f $tag, $clock.Elapsed.TotalSeconds, (Get-Item $exe).Length, $total, $files.Count
 
     # Smoke test: the frozen exe must start and answer. `status` is read only.
-    $said = & $exe 'status' 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0 -or $said -notmatch '^freepass-wifi is (on|off)') { throw "$tag exe does not run: $said" }
+    # Native stderr must not become a terminating error here (ErrorActionPreference is Stop), or a
+    # traceback from the frozen exe would be cut off after its first line.
+    $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+    $said = & $exe 'status' 2>&1 | ForEach-Object { "$_" } | Out-String
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $prev
+    if ($code -ne 0 -or $said -notmatch '^freepass-wifi is (on|off)') { throw "$tag exe does not run: $said" }
     "{0,-14} smoke test: {1}" -f $tag, $said.Trim()
 
     & $python (Join-Path $here 'check-release.py') $(if ($test) { '--expect-present' } else { '--expect-absent' }) $target
