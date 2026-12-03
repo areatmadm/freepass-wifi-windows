@@ -31,7 +31,7 @@ $python = 'python'
 $excludes = @(
     'ssl', '_ssl', 'hashlib', '_hashlib', 'decimal', '_decimal', '_pydecimal', 'lzma', '_lzma', 'bz2', '_bz2',
     'compression', '_zstd', 'tarfile', 'tempfile', 'statistics', 'random', 'fractions',
-    'http', 'urllib', 'email', 'xml', 'xmlrpc', 'ftplib', 'sqlite3', '_sqlite3', 'tkinter', '_tkinter', 'curses',
+    'http', 'email', 'xml', 'xmlrpc', 'ftplib', 'sqlite3', '_sqlite3', 'tkinter', '_tkinter', 'curses',
     'unittest', 'pydoc', 'pydoc_data', 'doctest', 'pdb', 'argparse', 'logging', 'asyncio', 'multiprocessing',
     'concurrent', 'difflib', 'gettext', 'optparse', 'distutils', 'lib2to3', 'idlelib', 'turtle', 'webbrowser'
 )

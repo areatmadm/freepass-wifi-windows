@@ -33,7 +33,7 @@ powershell -File build.ps1 -Release           배포 빌드만 (-Test: 시험 �
 | `bin\onefile-test\freepass-wifi-test.exe` | 시험, onefile |
 | `bin\onedir-test\freepass-wifi-test.exe` + `_internal-test\` | 시험, onedir |
 
-옵션: `--optimize 2`(`-OO`: assert와 docstring 제거), `--noupx`(**UPX는 쓰지 않았다**: 백신 오탐 우려), `--hide-console hide-early`, 쓰지 않는 표준 라이브러리 `--exclude-module`(`build.ps1`의 목록). 제외 목록의 핵심은 `ssl`/`hashlib`로, 이것들이 `libcrypto-3.dll`, `libssl-3.dll` 등을 끌고 와서 묶음이 약 20 MB에서 약 10.5 MB(onedir)로 줄었다. `zipfile`/`shutil`은 PyInstaller의 `inspect` 런타임 훅이 필요로 해서 남겼다(제외하면 exe가 시작 때 죽는다. 그래서 `build.ps1`은 빌드 직후 배포 exe의 `status`를 실행해 확인한다).
+옵션: `--optimize 2`(`-OO`: assert와 docstring 제거), `--noupx`(**UPX는 쓰지 않았다**: 백신 오탐 우려), `--hide-console hide-early`, 쓰지 않는 표준 라이브러리 `--exclude-module`(`build.ps1`의 목록). 제외 목록의 핵심은 `ssl`/`hashlib`로, 이것들이 `libcrypto-3.dll`, `libssl-3.dll` 등을 끌고 와서 묶음이 약 20 MB에서 약 10.5 MB(onedir)로 줄었다. `zipfile`/`shutil`은 PyInstaller의 `inspect` 런타임 훅이 필요로 해서 남겼고, Python 3.12에서는 `pathlib`이 `urllib.parse`를 가져오므로 `urllib`도 제외하지 않는다(CI의 3.12에서 exe가 시작 때 죽어 확인했다. 3.14에서는 안 죽는다)(제외하면 exe가 시작 때 죽는다. 그래서 `build.ps1`은 빌드 직후 배포 exe의 `status`를 실행해 확인한다).
 
 ### 시험 빌드와 배포 빌드의 분리
 
