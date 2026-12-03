@@ -1,6 +1,6 @@
 # freepass-wifi (Windows fork)
 
-Fork of [kecan0406/homebrew-freepass-wifi](https://github.com/kecan0406/homebrew-freepass-wifi), developing the Windows port with the original author's permission. The tool sends the KT_starbucks captive portal consent request on each join. The Windows port is experimental: several ports of the same agent are being compared, none has been tested at a store, and no release channel is chosen.
+Fork of [kecan0406/homebrew-freepass-wifi](https://github.com/kecan0406/homebrew-freepass-wifi), developing the Windows port with the original author's permission. The tool sends the KT_starbucks captive portal consent request on each join. The Windows port is experimental: several ports of the same agent are being compared, none has been tested at a store, and the only release channel is a draft GitHub Release (Rust first, C++ alongside).
 
 ## Layout
 
@@ -59,7 +59,7 @@ Do not run `on`, `off` or `run`, register the HKCU Run value, or change Wi-Fi st
 
 ## Release
 
-Windows: undecided. No distribution channel, no code signing, no chosen port.
+GitHub Releases (draft, tags `win-v*`): the Rust port is the primary build and the C++ port is attached alongside. The C# and Python ports are not released. No other distribution channel and no code signing are chosen.
 
 macOS releases are upstream's. Do not push `v*` tags or run `.github/workflows/release.yml` here: the workflow is the macOS release.
 
