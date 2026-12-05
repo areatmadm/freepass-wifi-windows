@@ -1,4 +1,4 @@
-# Windows release: build the release exes (Rust first, C++ alongside) and attach them to a DRAFT GitHub Release.
+# Windows release: build the Rust release exe and attach it to a DRAFT GitHub Release.
 #
 # Fork-only file. It does not touch .github/workflows/release.yml (upstream's macOS release).
 # The two never collide: that one fires on tags "v*", this one only on "win-v*" (a tag named
@@ -6,7 +6,7 @@
 # Never push a "v*" tag in this fork: it would start the macOS release.
 #
 # - Nothing is published automatically. The release is created as a draft; a person publishes it.
-# - Rust is the one to use; C++ is attached for comparison. Both run without an installed runtime.
+# - Rust is the only port in this repository. The exe needs no installed runtime.
 # - No signing: the exes are unsigned, Windows SmartScreen may warn. The release notes say so.
 # - No winget / Scoop manifests: the distribution channel is undecided (docs/porting-plan.md, AGENTS.md).
 # - No secrets. Only the built-in GITHUB_TOKEN is used, and only the release job may write contents.
@@ -16,7 +16,7 @@
 #   commit before tagging. See the notes for a reusable-workflow gate if that is wanted.
 #
 # NOT CHECKED before writing: versions of actions other than checkout/upload-artifact/download-artifact
-# (copied from release.yml); the runner images' .NET SDK, Rust and MSVC; whether `gh` on ubuntu-latest
+# (copied from release.yml); the runner images' Rust and MSVC; whether `gh` on ubuntu-latest
 # behaves as assumed. Verify on the first run, with a throwaway tag, before relying on it.
 
 name: windows-release
@@ -36,8 +36,6 @@ permissions:
 
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
-  DOTNET_NOLOGO: "1"
-  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
 
 # One release run per tag at a time; never cancel a run that is uploading.
 concurrency:
@@ -70,33 +68,16 @@ jobs:
       fail-fast: true # a release with a missing exe is not wanted
       matrix:
         include:
-          # Rust is the primary release; C++ is attached as the second build of the same agent.
-          # The C# and Python ports are not released (kept in the repo and in windows-ci). To add one back,
-          # add its matrix entry here and update the expected zip count and the notes in the release job.
           - name: rust
-            dotnet: false
-            rust: true
             build: windows/rust/build.ps1
             exe: windows/rust/bin/freepass-wifi.exe
-          - name: cpp
-            dotnet: false
-            rust: false
-            build: windows/cpp/build.ps1
-            exe: windows/cpp/bin/freepass-wifi.exe
     steps:
       - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ env.TAG }}
 
-      # version unverified, check before the first real run
-      - if: matrix.dotnet
-        uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: "11.0.x" # see windows-ci.yml: GA vs preview of 11.0.x is not known
-
       # Assumes rustup is on the runner image (unverified); fails loudly if not.
-      - if: matrix.rust
-        run: |
+      - run: |
           rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal
           rustup default stable-x86_64-pc-windows-msvc
 
@@ -139,7 +120,7 @@ jobs:
         run: |
           dist="$RUNNER_TEMP/dist"
           ls -l "$dist"
-          [ "$(ls "$dist"/*.zip | wc -l)" -eq 2 ] || { echo "::error::expected 2 zips"; exit 1; }
+          [ "$(ls "$dist"/*.zip | wc -l)" -eq 1 ] || { echo "::error::expected 1 zip"; exit 1; }
 
           # Never overwrite a published release; only reuse an existing draft.
           if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
@@ -152,8 +133,7 @@ jobs:
             echo
             echo "- The exes are NOT code-signed. Windows SmartScreen may warn on first run (\"Windows protected your PC\")."
             echo "  Check the SHA-256 below against the .sha256 file before running."
-            echo "- Use the rust zip. The cpp zip is a second build of the same agent, attached for comparison"
-            echo "  (it can be used if the rust build fails on a machine). Only one of them may be turned on at a time."
+            echo "- One build is attached: the Rust port (win-x64, no runtime needed)."
             echo "- Only the release builds are included (no test hooks). This workflow does not run the scenario tests;"
             echo "  see the windows-ci run for the same commit."
             echo "- No winget or Scoop package; the distribution channel is undecided."

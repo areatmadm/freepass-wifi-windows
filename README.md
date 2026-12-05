@@ -2,7 +2,7 @@
 
 스타벅스 와이파이(`KT_starbucks`, `KT_starbucks_Secure`)에 연결하면 인증 페이지의 "무료 인터넷 사용하기" 버튼을 대신 눌러 주는 Windows용 도구입니다.
 
-**실험 단계입니다.** 아직 매장에서 시험하지 않았고, winget이나 Scoop 등 배포 경로도 정해지지 않았습니다. 설치 프로그램이나 내려받을 실행 파일이 없어 지금은 소스에서 직접 빌드해야 합니다. [한계와 확인하지 못한 것](#한계와-확인하지-못한-것)을 먼저 읽어 주세요.
+**실험 단계입니다.** 노트북 한 대에서 매장 시험이 한 번 성공했다는 보고가 있지만 조건은 아직 기록하지 않았고, winget이나 Scoop 등 배포 경로도 정해지지 않았습니다. 서명되지 않은 실행 파일을 GitHub 릴리스(초안)로 올릴 수 있고, 그렇지 않으면 소스에서 직접 빌드해야 합니다. [한계와 확인하지 못한 것](#한계와-확인하지-못한-것)을 먼저 읽어 주세요.
 
 이 저장소는 [kecan0406/homebrew-freepass-wifi](https://github.com/kecan0406/homebrew-freepass-wifi)의 포크로, 원작자의 허가를 받아 Windows 판을 개발하는 곳입니다. macOS 판은 원작자 저장소에서 관리하므로, macOS 설치와 동의 안내는 그쪽 문서를 봐 주세요.
 
@@ -30,14 +30,11 @@
 
 ## 빌드
 
-포트 하나를 골라 소스에서 빌드합니다. 필요한 도구와 빌드 방법은 포트별 문서에 있습니다.
+Rust로 소스에서 빌드합니다. 필요한 도구와 빌드 방법은 [windows/rust/README.md](windows/rust/README.md)에 있습니다.
 
-- [windows/rust/README.md](windows/rust/README.md)
-- [windows/csharp/README.md](windows/csharp/README.md)
+`windows\rust\build.ps1 -Release`가 `windows\rust\bin\freepass-wifi.exe`를 만듭니다. 서명되지 않은 실행 파일입니다.
 
-각 포트의 `build.ps1 -Release`가 `bin\freepass-wifi.exe`를 만듭니다(C# Native AOT는 `build-aot.ps1 -Release`, `bin\net11-aot\freepass-wifi.exe`). 서명되지 않은 실행 파일입니다.
-
-`win-v*` 태그를 올리면 GitHub Actions가 Rust와 C++ 빌드를 만들어 **초안(draft) 릴리스**로 올립니다. 쓸 것은 Rust 빌드이고, C++ 빌드는 같은 동작을 하는 두 번째 구현으로 비교용으로 함께 붙입니다. 서명되지 않았으며, 한 번에 하나만 켭니다.
+`win-v*` 태그를 올리면 GitHub Actions가 같은 빌드를 만들어 **초안(draft) 릴리스**로 올립니다.
 
 ## 명령
 
@@ -47,8 +44,7 @@
 | `freepass-wifi off` | 에이전트를 끝내고 자동 시작 등록을 지운 뒤 상태를 출력합니다. |
 | `freepass-wifi status` | 상태만 출력합니다. 아무것도 바꾸지 않습니다. |
 
-관리자 권한은 필요하지 않습니다. 에이전트는 사용자 계정당 하나만 실행됩니다. Rust, C#, C++, Python 구현이 같은 뮤텍스 이름과 자동 시작 레지스트리 값을 사용하므로 한 계정에서는 한 가지 구현만 켜세요.
-
+관리자 권한은 필요하지 않습니다. 에이전트는 사용자 계정당 하나만 실행됩니다.
 지우려면 `freepass-wifi off`를 실행한 뒤 실행 파일과 로그 폴더를 지웁니다.
 
 ## 동작
@@ -65,25 +61,15 @@
 
 와이파이 이름, 요청 주소, 걸린 시간, 결과를 적습니다. 주소에 든 IP, MAC, 기기 ID 값은 가려서 적고, 요청·응답 본문, 쿠키 값, AP의 MAC(BSSID)은 적지 않습니다.
 
-## 포트 현황
+## 구현
 
-같은 일을 하는 구현을 언어별로 따로 만들어 비교하고 있습니다. 어느 것을 배포할지는 정하지 않았습니다.
-
-| 포트 | 위치 | 상태 |
-|---|---|---|
-| Rust | [windows/rust](windows/rust/README.md) | 모의 포털 시나리오 23개 통과 |
-| C# (.NET Framework 4.8) | [windows/csharp](windows/csharp/README.md) | 모의 포털 시나리오 23개 통과 |
-| C# (.NET 11 Native AOT) | [windows/csharp](windows/csharp/README.md) | 같은 소스. 모의 포털 시나리오 23개 통과 |
-| C++ | [windows/cpp](windows/cpp/README.md) | 모의 포털 시나리오 23개 통과 |
-| Python (PyInstaller) | [windows/python](windows/python/README.md) | 모의 포털 시나리오 23개 통과(onedir, onefile 둘 다) |
-
-크기, 시작 시간, 메모리 비교는 [docs/measurements.md](docs/measurements.md)에 있습니다. 모두 모의 포털을 상대로 잰 값입니다.
+Windows 판은 Rust 한 가지입니다([windows/rust](windows/rust/README.md), 모의 포털 시나리오 23개 통과). 처음에는 C#, C++, Python으로도 만들어 비교했고, Rust를 고른 뒤 지웠습니다. 지운 구현과 비교 측정 기록은 [docs/measurements.md](docs/measurements.md)와 저장소 이력(커밋 `b787956`)에 있습니다. 측정은 모두 모의 포털을 상대로 잰 값입니다.
 
 ## 한계와 확인하지 못한 것
 
 지금까지의 검증은 한 대의 PC에서, 손으로 만든 응답을 재생하는 모의 포털을 상대로 한 것뿐입니다.
 
-- **매장 시험을 하지 않았습니다.** 실제 `KT_starbucks`, `KT_starbucks_Secure`에서 인증이 되는지, 인증 페이지 창이 뜨는지 모릅니다.
+- **매장 시험은 노트북 한 대에서 한 번 성공했다는 보고가 전부입니다.** 어느 와이파이였는지, 인증 페이지 창이 떴는지 같은 조건은 아직 기록하지 않았습니다.
 - 시나리오에 쓴 응답은 매장에서 받은 것이 아니라 [포털 분석](docs/teardown.md)과 원작(macOS 판)의 코드에 맞춰 손으로 만든 것입니다.
 - 실제 와이파이에 연결된 상태에서 연결 알림이 와이파이 이름을 주는지 확인하지 못했습니다. Windows의 위치 접근 권한이 꺼져 있을 때의 동작도 모릅니다.
 - 요청이 실제로 와이파이로 나가는지(`IP_UNICAST_IF`, 유선과 함께 연결된 경우 포함) 확인하지 못했습니다. 모의 포털 시험은 이 부분을 건너뜁니다.
@@ -92,7 +78,7 @@
 - 콘솔 프로그램이라 로그온 때 자동 시작되면 콘솔 창이 잠깐 보일 수 있습니다.
 - 서명하지 않은 실행 파일입니다.
 
-포트별로 확인하지 못한 항목은 각 포트 문서의 끝에 있습니다.
+확인하지 못한 항목은 [windows/rust/README.md](windows/rust/README.md)의 끝에도 있습니다.
 
 ## 계획
 
@@ -108,7 +94,7 @@
 
 - [docs/teardown.md](docs/teardown.md): KT_starbucks 인증 페이지 분석(원작 문서)
 - [docs/porting-plan.md](docs/porting-plan.md): Windows 포팅 설계
-- [docs/measurements.md](docs/measurements.md): 포트 측정 결과
+- [docs/measurements.md](docs/measurements.md): 구현 비교 측정 결과(지운 구현 포함)
 
 ## 라이선스
 

@@ -3,14 +3,10 @@
 # Windows ports: build and measurement output
 /out/
 windows/*/bin/
-windows/*/obj/
 windows/*/out/
 windows/*/target/
-windows/python/build/
-windows/python/dist/
 __pycache__/
 *.pyc
-*.spec.bak
 
 # Local work history
 /HISTORY.md
