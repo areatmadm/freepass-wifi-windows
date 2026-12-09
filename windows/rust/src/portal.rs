@@ -1,5 +1,6 @@
 //! The documented KT_starbucks / KT_starbucks_Secure flow (docs/teardown.md, spec/portals.md),
-//! ported from Sources/freepass-wifi.swift. Nothing else is handled.
+//! ported from Sources/freepass-wifi.swift (macOS repository freepass-wifi/freepass-wifi-macos).
+//! Nothing else is handled.
 
 use std::cell::{Cell, RefCell};
 

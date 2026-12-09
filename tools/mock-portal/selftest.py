@@ -2,8 +2,9 @@
 """Checks that every scenario in testdata/ replays as documented.
 
 For each scenario it starts the mock on an ephemeral loopback port, walks the
-portal flow with a small reference model of Sources/freepass-wifi.swift
-(same regexes, same checks, same request layout) and compares the outcome and
+portal flow with a small reference model of Sources/freepass-wifi.swift in the
+macOS repository freepass-wifi/freepass-wifi-macos (same regexes, same checks,
+same request layout) and compares the outcome and
 the request sequence with the scenario's `expect` block. It also checks that
 the request bytes the mock stored equal the bytes the model sent.
 

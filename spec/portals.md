@@ -1,6 +1,6 @@
 # 포털별 상수
 
-모든 포트가 같은 값을 쓰기 위한 표다. 값은 `Sources/freepass-wifi.swift`(이하 Swift)에서 그대로 옮겼고, Swift에 없는 값은 `docs/teardown.md`에서 가져와 출처를 적었다. 둘 다 없는 값은 "미정"으로 두었다.
+모든 포트가 같은 값을 쓰기 위한 표다. 값은 macOS 판 저장소 [freepass-wifi-macos](https://github.com/freepass-wifi/freepass-wifi-macos)의 `Sources/freepass-wifi.swift`(이하 Swift)에서 그대로 옮겼고, Swift에 없는 값은 `docs/teardown.md`에서 가져와 출처를 적었다. 둘 다 없는 값은 "미정"으로 두었다.
 
 ## 공통 (Swift 상수)
 

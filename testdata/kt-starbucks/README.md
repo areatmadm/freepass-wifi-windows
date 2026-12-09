@@ -1,6 +1,6 @@
 # testdata/kt-starbucks
 
-KT_starbucks 포털의 **손으로 만든(synthetic) 응답 묶음**이다. 매장에서 받은 응답이 아니다. `docs/teardown.md`와 `Sources/freepass-wifi.swift`의 정규식(`branchLink`, `hiddenForm`, `consentFields`, `document.cookie` 수집, `result_cd`)이 읽는 모양에 맞춰 썼다. 실제 응답에서 확인된 것은 그 정규식이 통과하는 모양뿐이고, 이 파일의 나머지 부분(주변 HTML, 값, 필드 값)은 임의다. 매장에서 원문을 받으면(`docs/porting-plan.md` 6절) 같은 이름에서 `.synthetic`만 뺀 파일로 바꾼다.
+KT_starbucks 포털의 **손으로 만든(synthetic) 응답 묶음**이다. 매장에서 받은 응답이 아니다. `docs/teardown.md`와 macOS 판 저장소 [freepass-wifi-macos](https://github.com/freepass-wifi/freepass-wifi-macos)의 `Sources/freepass-wifi.swift` 정규식(`branchLink`, `hiddenForm`, `consentFields`, `document.cookie` 수집, `result_cd`)이 읽는 모양에 맞춰 썼다. 실제 응답에서 확인된 것은 그 정규식이 통과하는 모양뿐이고, 이 파일의 나머지 부분(주변 HTML, 값, 필드 값)은 임의다. 매장에서 원문을 받으면(`docs/porting-plan.md` 6절) 같은 이름에서 `.synthetic`만 뺀 파일로 바꾼다.
 
 모든 파일 이름에 `synthetic`이 들어 있다. `markers.json`과 `scenarios.json`은 묶음의 메타 파일이다.
 

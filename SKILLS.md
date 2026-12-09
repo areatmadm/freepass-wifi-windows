@@ -39,7 +39,7 @@ Passing proves agreement with synthetic responses only.
 
 ## Release builds
 
-1. Windows tags are `win-v*` only, through `windows-release.yml` (draft releases). Never push `v*` tags or run `release.yml`.
+1. Windows tags are `win-v*` only, through `windows-release.yml` (draft releases). Do not push `v*` tags until `windows-release.yml` handles them (issue #4).
 2. The release carries the Rust exe; no other channel and no signing. Do not change these without the user.
 3. Do not commit `out/` or any `bin/`, `obj/`, `out/`, `target/`.
 
