@@ -98,12 +98,17 @@ jobs:
           cp LICENSE "$RUNNER_TEMP/stage/LICENSE"
           STAGE="$(cygpath -w "$RUNNER_TEMP/stage")" ZIP="$(cygpath -w "$RUNNER_TEMP/dist/$zip_name")" \
             powershell -NoProfile -Command 'Compress-Archive -Path (Join-Path $env:STAGE "*") -DestinationPath $env:ZIP -CompressionLevel Optimal'
-          # Text-mode sha256sum line "<hex>  <name>". Git Bash's sha256sum on Windows writes " *<name>"
-          # (binary mode), so the line is written explicitly.
-          hash=$(sha256sum "$RUNNER_TEMP/dist/$zip_name" | cut -d' ' -f1)
-          printf '%s  %s\n' "$hash" "$zip_name" > "$RUNNER_TEMP/dist/$zip_name.sha256"
-          cat "$RUNNER_TEMP/dist/$zip_name.sha256"
-          (cd "$RUNNER_TEMP/dist" && sha256sum -c "$zip_name.sha256")
+          # Text-mode sha256sum line "<hex>  <name>", written explicitly. Git Bash's sha256sum on Windows
+          # writes " *<name>" (binary mode) and prefixes the line with "\" when the path holds a backslash
+          # ($RUNNER_TEMP is D:\a\_temp), so hash the bare name inside the folder and check the result.
+          cd "$RUNNER_TEMP/dist"
+          hash=$(sha256sum "$zip_name" | cut -d' ' -f1)
+          hash="${hash#\\}"
+          printf '%s' "$hash" | grep -Eq '^[0-9a-f]{64}$' || { echo "::error::bad sha256 '$hash'"; exit 1; }
+          printf '%s  %s\n' "$hash" "$zip_name" > "$zip_name.sha256"
+          cat "$zip_name.sha256"
+          sha256sum -c "$zip_name.sha256"
+          cd "$GITHUB_WORKSPACE"
           ls -l "$RUNNER_TEMP/dist"
 
       - uses: actions/upload-artifact@v7
