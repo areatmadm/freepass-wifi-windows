@@ -1,32 +1,32 @@
-# Windows release: build the Rust release exe and attach it to a DRAFT GitHub Release.
+# Windows release: build the Rust release exe and publish it as a GitHub Release.
 #
-# Fires only on "win-v*" tags (a tag named win-v0.1.0 does not match the glob v*, because the glob
-# must match from the first character). The macOS release workflow is no longer in this repository;
-# moving to vX.Y.Z stable releases is tracked in issue #4.
+# Format read by the project's one-line installer (install.ps1 in freepass-wifi/freepass-wifi, issue #4):
+#   - tag vX.Y.Z, published (not draft) release, marked latest;
+#   - one asset freepass-wifi-windows-x64.zip (freepass-wifi.exe + LICENSE) and
+#     freepass-wifi-windows-x64.zip.sha256 in sha256sum format ("<hex>  <file name>").
+# A tag with a suffix (vX.Y.Z-rc.1, vX.Y.Z-test.1) is published as a prerelease, which GitHub's
+# "latest release" skips, so test tags never reach the installer.
 #
-# - Nothing is published automatically. The release is created as a draft; a person publishes it.
+# - The X.Y.Z part of the tag must equal the package version in windows/rust/Cargo.toml.
+# - The release is first created as a draft, assets are uploaded, then it is published, so a release
+#   without its zip is never visible. An existing release with the same tag is never overwritten.
 # - Rust is the only port in this repository. The exe needs no installed runtime.
-# - No signing: the exes are unsigned, Windows SmartScreen may warn. The release notes say so.
-# - No winget / Scoop manifests: the distribution channel is undecided (docs/porting-plan.md, AGENTS.md).
+# - No signing: the exe is unsigned, Windows SmartScreen may warn. The release notes say so.
 # - No secrets. Only the built-in GITHUB_TOKEN is used, and only the release job may write contents.
 # - Release builds only. The test builds (FREEPASS_TEST_MAP, scenario entry point) are never packaged;
-#   each build script also fails if test-hook strings are found in the release exe.
+#   the build script also fails if test-hook strings are found in the release exe.
 # - This workflow does not run the scenarios. Run windows-ci (or the checks in AGENTS.md) on the same
-#   commit before tagging. See the notes for a reusable-workflow gate if that is wanted.
-#
-# NOT CHECKED before writing: versions of actions other than checkout/upload-artifact/download-artifact
-# (copied from the former macOS release.yml); the runner images' Rust and MSVC; whether `gh` on ubuntu-latest
-# behaves as assumed. Verify on the first run, with a throwaway tag, before relying on it.
+#   commit before tagging.
 
 name: windows-release
 
 on:
   push:
-    tags: ["win-v*"]
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to release, must start with win-v, e.g. win-v0.1.0
+        description: Existing tag to release, vX.Y.Z or vX.Y.Z-suffix, e.g. v0.1.0
         required: true
 
 # Read-only by default; the release job below raises contents to write for itself only.
@@ -48,16 +48,22 @@ defaults:
 jobs:
   check-tag:
     runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.tag.outputs.prerelease }}
     steps:
-      - name: Tag must start with win-v
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+      - id: tag
+        name: Tag must be vX.Y.Z[-suffix] and match Cargo.toml
         run: |
-          case "$TAG" in
-            win-v[0-9]*) ;;
-            *) echo "::error::tag '$TAG' does not start with win-v<digit>; refusing (v* tags belong to the macOS release)"; exit 1 ;;
-          esac
-          if ! printf '%s' "$TAG" | grep -Eq '^win-v[0-9][0-9A-Za-z.+_-]*$'; then
-            echo "::error::tag '$TAG' has characters outside [0-9A-Za-z.+_-]"; exit 1
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::tag '$TAG' is not vX.Y.Z or vX.Y.Z-suffix"; exit 1
           fi
+          base="${TAG#v}"; base="${base%%-*}"
+          cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' windows/rust/Cargo.toml | head -n 1)
+          [ "$base" = "$cargo" ] || { echo "::error::tag version $base does not match windows/rust/Cargo.toml version $cargo"; exit 1; }
+          case "$TAG" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
 
   build:
     needs: check-tag
@@ -86,7 +92,7 @@ jobs:
 
       - name: Zip and checksum
         run: |
-          zip_name="freepass-wifi-${TAG}-windows-${{ matrix.name }}.zip"
+          zip_name="freepass-wifi-windows-x64.zip"
           mkdir -p "$RUNNER_TEMP/stage" "$RUNNER_TEMP/dist"
           cp "${{ matrix.exe }}" "$RUNNER_TEMP/stage/freepass-wifi.exe"
           cp LICENSE "$RUNNER_TEMP/stage/LICENSE"
@@ -116,40 +122,44 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          PRERELEASE: ${{ needs.check-tag.outputs.prerelease }}
         run: |
           dist="$RUNNER_TEMP/dist"
           ls -l "$dist"
-          [ "$(ls "$dist"/*.zip | wc -l)" -eq 1 ] || { echo "::error::expected 1 zip"; exit 1; }
+          [ "$(ls "$dist" | wc -l)" -eq 2 ] || { echo "::error::expected exactly the zip and its .sha256"; exit 1; }
+          for f in freepass-wifi-windows-x64.zip freepass-wifi-windows-x64.zip.sha256; do
+            [ -f "$dist/$f" ] || { echo "::error::$f is missing"; exit 1; }
+          done
 
-          # Never overwrite a published release; only reuse an existing draft.
-          if state=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
-            [ "$state" = "true" ] || { echo "::error::release $TAG already exists and is published"; exit 1; }
-            existing=1
+          # Never overwrite or reuse an existing release (published or draft).
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::release $TAG already exists; delete it by hand to rebuild"; exit 1
           fi
 
           {
-            echo "Experimental Windows build of freepass-wifi. Not tested at a store. Not signed."
+            echo "Experimental Windows build of freepass-wifi. Not signed."
             echo
-            echo "- The exes are NOT code-signed. Windows SmartScreen may warn on first run (\"Windows protected your PC\")."
+            echo "- The exe is NOT code-signed. Windows SmartScreen may warn on first run (\"Windows protected your PC\")."
             echo "  Check the SHA-256 below against the .sha256 file before running."
-            echo "- One build is attached: the Rust port (win-x64, no runtime needed)."
+            echo "- freepass-wifi-windows-x64.zip: the Rust port (win-x64, no runtime needed) and LICENSE."
             echo "- Only the release builds are included (no test hooks). This workflow does not run the scenario tests;"
             echo "  see the windows-ci run for the same commit."
-            echo "- No winget or Scoop package; the distribution channel is undecided."
             echo "- Terms each request agrees to: see README.md."
             echo
             echo "Built from tag ${TAG}."
             echo
-            echo "SHA-256 of the zips:"
+            echo "SHA-256:"
             echo '```'
             cat "$dist"/*.sha256
             echo '```'
           } > "$RUNNER_TEMP/notes.md"
 
-          if [ -z "${existing:-}" ]; then
-            gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          # Draft first so the release never appears without its assets, then publish.
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          gh release upload "$TAG" "$dist/freepass-wifi-windows-x64.zip" "$dist/freepass-wifi-windows-x64.zip.sha256"
+          if [ "$PRERELEASE" = "true" ]; then
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
           else
-            gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+            gh release edit "$TAG" --draft=false --latest
           fi
-          gh release upload "$TAG" "$dist"/*.zip "$dist"/*.sha256 --clobber
-          echo "Draft release $TAG is ready. Review and publish it by hand."
+          echo "Release $TAG is published (prerelease=$PRERELEASE)."

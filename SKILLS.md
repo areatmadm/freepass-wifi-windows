@@ -39,13 +39,15 @@ Passing proves agreement with synthetic responses only.
 
 ## Release builds
 
-1. Windows tags are `win-v*` only, through `windows-release.yml` (draft releases). Do not push `v*` tags until `windows-release.yml` handles them (issue #4).
-2. The release carries the Rust exe; no other channel and no signing. Do not change these without the user.
-3. Do not commit `out/` or any `bin/`, `obj/`, `out/`, `target/`.
+1. Pushing a tag publishes a release. Push one only when the user asks for it, after `windows-ci` passed on the same commit.
+2. Set `version` in `windows/rust/Cargo.toml` to `X.Y.Z` first; the workflow refuses a tag whose `X.Y.Z` differs.
+3. `vX.Y.Z` publishes the release the installer uses (marked latest). For a trial use `vX.Y.Z-test.N`: it is published as a prerelease, which the installer's "latest release" skips. Delete trial releases and tags afterwards (`gh release delete <tag> --cleanup-tag`).
+4. The release carries `freepass-wifi-windows-x64.zip` (exe and LICENSE) and its `sha256sum`-style `.sha256`; no signing. Do not change the names without the installer in freepass-wifi/freepass-wifi.
+5. Do not commit `out/` or any `bin/`, `obj/`, `out/`, `target/`.
 
 ## Store test (**field**)
 
-1. Build the release exe (or take the draft release's zip) and record its SHA-256.
+1. Build the release exe (or take a release's zip) and record its SHA-256.
 2. `status` first. Then `on`, join the SSID, observe the portal window, internet and time, then `off`.
 3. Copy the log (`%LOCALAPPDATA%\freepass-wifi\freepass-wifi.log`) per device and run.
 4. Bring back logs and notes, not response bodies or HARs.
