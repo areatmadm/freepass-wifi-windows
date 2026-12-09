@@ -1,9 +1,8 @@
 # Windows release: build the Rust release exe and attach it to a DRAFT GitHub Release.
 #
-# Fork-only file. It does not touch .github/workflows/release.yml (upstream's macOS release).
-# The two never collide: that one fires on tags "v*", this one only on "win-v*" (a tag named
-# win-v0.1.0 does not match the glob v*, because the glob must match from the first character).
-# Never push a "v*" tag in this fork: it would start the macOS release.
+# Fires only on "win-v*" tags (a tag named win-v0.1.0 does not match the glob v*, because the glob
+# must match from the first character). The macOS release workflow is no longer in this repository;
+# moving to vX.Y.Z stable releases is tracked in issue #4.
 #
 # - Nothing is published automatically. The release is created as a draft; a person publishes it.
 # - Rust is the only port in this repository. The exe needs no installed runtime.
@@ -16,7 +15,7 @@
 #   commit before tagging. See the notes for a reusable-workflow gate if that is wanted.
 #
 # NOT CHECKED before writing: versions of actions other than checkout/upload-artifact/download-artifact
-# (copied from release.yml); the runner images' Rust and MSVC; whether `gh` on ubuntu-latest
+# (copied from the former macOS release.yml); the runner images' Rust and MSVC; whether `gh` on ubuntu-latest
 # behaves as assumed. Verify on the first run, with a throwaway tag, before relying on it.
 
 name: windows-release

@@ -1,6 +1,5 @@
 # Windows port (Rust): build and replay the mock-portal scenarios on a Windows runner.
 #
-# Fork-only file. It does not touch .github/workflows/release.yml (upstream's macOS release, tags v*).
 # This workflow has no tag trigger, uses no secrets, and sends nothing outside the runner except the
 # package downloads the build scripts need (crates.io for Rust).
 #
@@ -11,7 +10,7 @@
 # release exe, so a failed "Build" step is also that check failing. Nothing here duplicates it.
 #
 # NOT CHECKED before writing (verify on the first real run):
-#   - Action versions marked "version unverified" below. Only checkout/upload-artifact are copied from release.yml.
+#   - Action versions marked "version unverified" below. Only checkout/upload-artifact were copied from the former macOS release.yml.
 #   - Which Rust toolchain, Python and MSVC components the windows-latest image carries.
 #   - How long a run takes. The scenario time on a hosted runner is not known.
 

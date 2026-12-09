@@ -1,10 +1,11 @@
-# freepass-wifi (Windows fork)
+# freepass-wifi (Windows)
 
 Windows port of [freepass-wifi/freepass-wifi](https://github.com/freepass-wifi/freepass-wifi) (the macOS original by kecan0406), developed with the original author's permission. This repository lives at `freepass-wifi/freepass-wifi-windows` and is no longer a GitHub fork. The tool sends the KT_starbucks captive portal consent request on each join. The Windows port is experimental and written in Rust. A first store test on one laptop was reported successful (port, SSID and conditions are not recorded yet), and the only release channel is a draft GitHub Release. Earlier C#, C++ and Python ports were removed once Rust was chosen; they are in the history at commit `b787956`.
 
 ## Layout
 
-- `Sources/`, `Formula/`, `.github/workflows/release.yml`: the macOS program, its Homebrew formula and release workflow. Owned by upstream. Never edit them here; they change only by syncing from upstream. The fork's own `.github/workflows/windows-ci.yml` and `windows-release.yml` (Windows only, tags `win-v*`, draft releases) are the exception; never push a `v*` tag. `Sources/freepass-wifi.swift` is the reference the ports are translated from.
+- `.github/workflows/windows-ci.yml` (build and scenarios) and `windows-release.yml` (tags `win-v*`, draft releases).
+- The macOS program is not in this repository. The port is translated from `Sources/freepass-wifi.swift` in [freepass-wifi/freepass-wifi-macos](https://github.com/freepass-wifi/freepass-wifi-macos) (the same file was in this repository's history until it was removed).
 - `windows/rust/`: the port, with its own build script (`build.ps1`) and scenario runner (`run-scenarios.py`, `diff-parse.py`). Windows crate, static CRT, hand-written parsers.
 - `spec/portals.md`: per-portal constants (SSIDs, hosts, POST path, masking keys, request byte layout, outcome rules). `spec/log-schema.json`: the log line schema.
 - `testdata/<portal>/`: response bundles, `scenarios.json` (expected outcomes) and `markers.json` (fake MAC/IP/ID that must never reach a log). Every response is hand-made and carries `synthetic` in its name.
@@ -38,11 +39,9 @@ Do not run `on`, `off` or `run`, register the HKCU Run value, or change Wi-Fi st
 
 ## Release
 
-GitHub Releases (draft, tags `win-v*`) carry the Rust exe. No other distribution channel and no code signing are chosen.
+GitHub Releases (draft, tags `win-v*`) carry the Rust exe. No code signing is chosen. The project's one-line installer (`install.ps1` in [freepass-wifi/freepass-wifi](https://github.com/freepass-wifi/freepass-wifi), planned) will read `vX.Y.Z` stable releases with `freepass-wifi-windows-x64.zip` and a `sha256sum`-style `.sha256` ([issue #4](https://github.com/freepass-wifi/freepass-wifi-windows/issues/4)). Do not push `v*` tags until `windows-release.yml` handles them.
 
-macOS releases are upstream's. Do not push `v*` tags or run `.github/workflows/release.yml` here: the workflow is the macOS release.
-
-No `upstream` remote is configured. If a sync is needed, add one: `git remote add upstream https://github.com/freepass-wifi/freepass-wifi.git`.
+macOS and Linux releases live in their own repositories. Shared rules for every OS: [CONTRIBUTING.md](https://github.com/freepass-wifi/freepass-wifi/blob/main/CONTRIBUTING.md).
 
 ## Rules
 

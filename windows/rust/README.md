@@ -1,7 +1,7 @@
 # windows/rust
 
 freepass-wifi의 Rust 포트(작업 묶음 C). 다른 포트와 코드를 공유하지 않는다. 사용하는 것은 `spec/`, `testdata/`, `tools/`뿐이다.
-포털 흐름, 헤더 순서, 쿠키, 폼 인코딩, 판정 규칙은 `Sources/freepass-wifi.swift`와 `spec/portals.md`를 그대로 옮겼다.
+포털 흐름, 헤더 순서, 쿠키, 폼 인코딩, 판정 규칙은 macOS 판 저장소 [freepass-wifi-macos](https://github.com/freepass-wifi/freepass-wifi-macos)의 `Sources/freepass-wifi.swift`와 `spec/portals.md`를 그대로 옮겼다.
 
 ## 형태
 

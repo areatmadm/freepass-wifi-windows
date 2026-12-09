@@ -72,6 +72,6 @@ python selftest.py --skip-slow
 python selftest.py kt-starbucks-secure
 ```
 
-시나리오마다 서버를 띄우고, `Sources/freepass-wifi.swift`의 판정(같은 정규식, 같은 검사, 같은 요청 구성)을 따라 하는 작은 기준 모형으로 흐름을 끝까지 돌려 `expect`와 비교한다. 비교하는 것: `result`, `step`, `code`, `ok`, 브라우저 대체 여부, 요청 순서, 금지 호스트 접속 여부, 저장된 요청 바이트와 모형이 보낸 바이트의 일치. 표식 값이 응답에 실제로 들어 있는지도 본다.
+시나리오마다 서버를 띄우고, macOS 판 저장소 [freepass-wifi-macos](https://github.com/freepass-wifi/freepass-wifi-macos)의 `Sources/freepass-wifi.swift` 판정(같은 정규식, 같은 검사, 같은 요청 구성)을 따라 하는 작은 기준 모형으로 흐름을 끝까지 돌려 `expect`와 비교한다. 비교하는 것: `result`, `step`, `code`, `ok`, 브라우저 대체 여부, 요청 순서, 금지 호스트 접속 여부, 저장된 요청 바이트와 모형이 보낸 바이트의 일치. 표식 값이 응답에 실제로 들어 있는지도 본다.
 
 이것은 **응답 묶음과 모의 서버의 점검 도구이지 포트가 아니다.** 인터페이스 바인딩, 재시도, 로그, 시간 제한이 없고 접속 대상이 고정이다. 모형이 Swift와 다르게 동작할 수 있는 부분(예: 정규식 엔진 차이)은 macOS에서 Swift로 같은 묶음을 돌려 대조하기 전까지 확인되지 않았다.
