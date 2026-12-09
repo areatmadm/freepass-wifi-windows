@@ -4,7 +4,7 @@
 
 **실험 단계입니다.** 노트북 한 대에서 매장 시험이 한 번 성공했다는 보고가 있지만 조건은 아직 기록하지 않았고, winget이나 Scoop 등 배포 경로도 정해지지 않았습니다. 서명되지 않은 실행 파일을 GitHub 릴리스(초안)로 올릴 수 있고, 그렇지 않으면 소스에서 직접 빌드해야 합니다. [한계와 확인하지 못한 것](#한계와-확인하지-못한-것)을 먼저 읽어 주세요.
 
-이 저장소는 [kecan0406/homebrew-freepass-wifi](https://github.com/kecan0406/homebrew-freepass-wifi)의 포크로, 원작자의 허가를 받아 Windows 판을 개발하는 곳입니다. macOS 판은 원작자 저장소에서 관리하므로, macOS 설치와 동의 안내는 그쪽 문서를 봐 주세요.
+이 저장소는 [freepass-wifi/freepass-wifi](https://github.com/freepass-wifi/freepass-wifi)(macOS 원작)의 Windows 판으로, 원작자의 허가를 받아 개발합니다. macOS 판은 원작자 저장소에서 관리하므로, macOS 설치와 동의 안내는 그쪽 문서를 봐 주세요.
 
 ## 동의 내용
 
@@ -100,4 +100,4 @@ Windows 판은 Rust 한 가지입니다([windows/rust](windows/rust/README.md), 
 
 MIT. [LICENSE](LICENSE)를 따릅니다(Copyright (c) 2026 kecan0406).
 
-원작은 kecan0406의 [freepass-wifi](https://github.com/kecan0406/homebrew-freepass-wifi)입니다.
+원작은 kecan0406의 [freepass-wifi](https://github.com/freepass-wifi/freepass-wifi)입니다.
