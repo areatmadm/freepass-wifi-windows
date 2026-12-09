@@ -1,6 +1,6 @@
 # freepass-wifi (Windows fork)
 
-Fork of [kecan0406/homebrew-freepass-wifi](https://github.com/kecan0406/homebrew-freepass-wifi), developing the Windows port with the original author's permission. The tool sends the KT_starbucks captive portal consent request on each join. The Windows port is experimental and written in Rust. A first store test on one laptop was reported successful (port, SSID and conditions are not recorded yet), and the only release channel is a draft GitHub Release. Earlier C#, C++ and Python ports were removed once Rust was chosen; they are in the history at commit `b787956`.
+Windows port of [freepass-wifi/freepass-wifi](https://github.com/freepass-wifi/freepass-wifi) (the macOS original by kecan0406), developed with the original author's permission. This repository lives at `freepass-wifi/freepass-wifi-windows` and is no longer a GitHub fork. The tool sends the KT_starbucks captive portal consent request on each join. The Windows port is experimental and written in Rust. A first store test on one laptop was reported successful (port, SSID and conditions are not recorded yet), and the only release channel is a draft GitHub Release. Earlier C#, C++ and Python ports were removed once Rust was chosen; they are in the history at commit `b787956`.
 
 ## Layout
 
@@ -42,7 +42,7 @@ GitHub Releases (draft, tags `win-v*`) carry the Rust exe. No other distribution
 
 macOS releases are upstream's. Do not push `v*` tags or run `.github/workflows/release.yml` here: the workflow is the macOS release.
 
-No `upstream` remote is configured. If a sync is needed, add one: `git remote add upstream https://github.com/kecan0406/homebrew-freepass-wifi.git`.
+No `upstream` remote is configured. If a sync is needed, add one: `git remote add upstream https://github.com/freepass-wifi/freepass-wifi.git`.
 
 ## Rules
 
