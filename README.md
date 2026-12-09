@@ -2,7 +2,7 @@
 
 스타벅스 와이파이(`KT_starbucks`, `KT_starbucks_Secure`)에 연결하면 인증 페이지의 "무료 인터넷 사용하기" 버튼을 대신 눌러 주는 Windows용 도구입니다.
 
-**실험 단계입니다.** 노트북 한 대에서 매장 시험이 한 번 성공했다는 보고가 있지만 조건은 아직 기록하지 않았고, winget이나 Scoop 등 배포 경로도 정해지지 않았습니다. 서명되지 않은 실행 파일을 GitHub 릴리스(초안)로 올릴 수 있고, 그렇지 않으면 소스에서 직접 빌드해야 합니다. [한계와 확인하지 못한 것](#한계와-확인하지-못한-것)을 먼저 읽어 주세요.
+**실험 단계입니다.** 노트북 한 대에서 매장 시험이 한 번 성공했다는 보고가 있지만 조건은 아직 기록하지 않았습니다. 서명되지 않은 실행 파일을 GitHub 릴리스로 내려받거나 소스에서 직접 빌드합니다. 한 줄 설치(`install.ps1`)는 [freepass-wifi/freepass-wifi](https://github.com/freepass-wifi/freepass-wifi)에서 준비 중입니다. [한계와 확인하지 못한 것](#한계와-확인하지-못한-것)을 먼저 읽어 주세요.
 
 이 저장소는 [freepass-wifi/freepass-wifi](https://github.com/freepass-wifi/freepass-wifi)(macOS 원작)의 Windows 판으로, 원작자의 허가를 받아 개발합니다. macOS 판은 원작자 저장소에서 관리하므로, macOS 설치와 동의 안내는 그쪽 문서를 봐 주세요.
 
@@ -34,7 +34,7 @@ Rust로 소스에서 빌드합니다. 필요한 도구와 빌드 방법은 [wind
 
 `windows\rust\build.ps1 -Release`가 `windows\rust\bin\freepass-wifi.exe`를 만듭니다. 서명되지 않은 실행 파일입니다.
 
-`win-v*` 태그를 올리면 GitHub Actions가 같은 빌드를 만들어 **초안(draft) 릴리스**로 올립니다.
+`vX.Y.Z` 태그를 올리면 GitHub Actions가 같은 빌드를 만들어 릴리스에 `freepass-wifi-windows-x64.zip`(실행 파일과 LICENSE)과 `freepass-wifi-windows-x64.zip.sha256`을 올립니다. 내려받은 뒤 `.sha256`의 값과 `Get-FileHash freepass-wifi-windows-x64.zip`의 값이 같은지 확인해 주세요.
 
 ## 명령
 
