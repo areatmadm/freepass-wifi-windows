@@ -6,6 +6,9 @@ windows/*/bin/
 windows/*/out/
 windows/*/target/
 __pycache__/
+
+# Raw portal captures hold MAC, IP and cookie values
+*.har
 *.pyc
 
 # Local work history
