@@ -26,7 +26,7 @@ Passing proves agreement with synthetic responses only.
 
 ## Add a portal
 
-1. Survey procedure in `docs/porting-plan.md`; collect in the field with `tools/survey/collect.py` (`collect`, then `har`), share only its masked summaries, and write `docs/portals/<name>.md`. Never commit `raw/` or a HAR.
+1. Survey procedure in `docs/porting-plan.md`; collect in the field with `tools/survey/collect.py` (`collect`, then `har`; `tools/survey/build.ps1` packages it as an exe for PCs without Python), share only its masked summaries, and write `docs/portals/<name>.md`. Never commit `raw/` or a HAR.
 2. Verify the terms link. Without a verified link the portal stays out of the README.
 3. Until masking keys are settled, mask every query value.
 4. Add `testdata/<portal>/` (scenarios, markers, synthetic responses) and extend the spec, mock portal and the Rust port.
