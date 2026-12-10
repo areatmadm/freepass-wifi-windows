@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.png" alt="freepass-wifi"></p>
+<p align="center"><img src="https://github.com/freepass-wifi/brand/raw/main/banner/freepass-wifi-banner-windows.png" alt="freepass-wifi"></p>
 
 스타벅스 와이파이(`KT_starbucks`, `KT_starbucks_Secure`)에 연결하면 인증 페이지의 "무료 인터넷 사용하기" 버튼을 대신 눌러 주는 Windows용 도구입니다.
 
