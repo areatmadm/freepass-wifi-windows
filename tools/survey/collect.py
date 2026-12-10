@@ -49,7 +49,11 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit, urlunsplit, parse_qsl
 
 HERE = Path(__file__).resolve().parent
-DEFAULT_OUT = HERE.parent.parent / "out" / "survey"
+if getattr(sys, "frozen", False):
+    # Packaged exe: __file__ is inside PyInstaller's temp folder, so write next to the exe.
+    DEFAULT_OUT = Path(sys.executable).resolve().parent / "survey-out"
+else:
+    DEFAULT_OUT = HERE.parent.parent / "out" / "survey"
 
 PROBES = [
     "http://captive.apple.com/hotspot-detect.html",

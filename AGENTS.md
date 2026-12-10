@@ -9,7 +9,7 @@ Windows port of [freepass-wifi/freepass-wifi](https://github.com/freepass-wifi/f
 - `windows/rust/`: the port, with its own build script (`build.ps1`) and scenario runner (`run-scenarios.py`, `diff-parse.py`). Windows crate, static CRT, hand-written parsers.
 - `spec/portals.md`: per-portal constants (SSIDs, hosts, POST path, masking keys, request byte layout, outcome rules). `spec/log-schema.json`: the log line schema.
 - `testdata/<portal>/`: response bundles, `scenarios.json` (expected outcomes) and `markers.json` (fake MAC/IP/ID that must never reach a log). Every response is hand-made and carries `synthetic` in its name.
-- `tools/mock-portal/`: loopback server replaying `testdata/` (`server.py`) and its self-check (`selftest.py`).
+- `tools/mock-portal/`: loopback server replaying `testdata/` (`server.py`) its self-check (`selftest.py`) and `build.ps1` (PyInstaller one-file exe into `out/survey-exe/`, never committed).
 - `tools/survey/`: field collector for unsurveyed portals (`collect.py`: GET-only probe and page capture, HAR summary; masked summaries, raw output stays local) and its self-check (`selftest.py`).
 - `tools/bench/`: `validate_log.py`, `report.py`, `compare.py` (`compare.py` was used to compare the removed ports; its other entries point at builds that no longer exist).
 - `docs/porting-plan.md`: Windows design and open questions. `docs/measurements.md`: measured results and their conditions. `docs/teardown.md`: portal analysis (upstream).

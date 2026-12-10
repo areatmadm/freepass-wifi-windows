@@ -1,6 +1,14 @@
 # tools/survey
 
-아직 분석하지 않은 인증 포털(`Public WiFi Free`, KTX 열차 와이파이)을 현장에서 조사할 때 쓰는 수집기다. `docs/porting-plan.md`의 "새 포털 조사 절차"를 돕는다. Windows에서 먼저 쓰며, Python 3 표준 라이브러리만 쓴다. 현장 노트북에 Python이 있어야 한다.
+아직 분석하지 않은 인증 포털(`Public WiFi Free`, KTX 열차 와이파이)을 현장에서 조사할 때 쓰는 수집기다. `docs/porting-plan.md`의 "새 포털 조사 절차"를 돕는다. Windows에서 먼저 쓰며, Python 3 표준 라이브러리만 쓴다. 현장 노트북에 Python이 있으면 `collect.py`를 그대로 쓰고, 없으면 아래 exe를 쓴다.
+
+## exe로 묶기
+
+```
+powershell -File tools\surveyuild.ps1
+```
+
+빌드하는 PC에만 `python -m pip install pyinstaller`가 필요하다. 결과는 `out\survey-exereepass-wifi-survey.exe`(약 9 MB)와 `.sha256`이다. 현장 PC에는 이 exe 하나만 옮기면 되고, 아래 `python tools\survey\collect.py`를 `freepass-wifi-survey.exe`로 바꿔 읽는다. exe는 결과를 **exe가 있는 폴더의 `survey-out\`**에 쓴다(`--out`으로 바꿀 수 있다). 서명하지 않은 실행 파일이라 SmartScreen이나 백신이 경고할 수 있다. 옮긴 뒤 `Get-FileHash`로 `.sha256` 값과 같은지 확인한다.
 
 ## 하는 일과 하지 않는 일
 
